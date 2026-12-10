@@ -1,0 +1,12 @@
+.DS_Store
+/vendor/
+/plugin/vendor/
+/node_modules/
+/build/
+/dist/
+*.zip
+.phpunit.result.cache
+.env
+/dev/bin/
+/dev/sites/
+/dev/wp-tests/

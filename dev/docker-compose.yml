@@ -1,0 +1,90 @@
+# Local sites for development. PHP 8.0 on purpose: it's the oldest version we support.
+#   source  http://localhost:8081  (plays WP Engine; plugin/ mounted from this checkout, root vendor/ inside it)
+#   dest    http://localhost:8082  (plays the client host; plugin COPIED by dev/sync-dest.sh, because
+#                                   a migration swaps the whole plugins/ directory, which a mount can't survive)
+#   update  http://localhost:8083  (profile "update": plugin installed from a release zip, never mounted)
+# MySQL is exposed on 127.0.0.1:33060 for the integration suite.
+name: enigmic
+
+x-wp-env: &wp-env
+  WP_CLI_CACHE_DIR: /tmp/wp-cli-cache
+  WORDPRESS_DB_HOST: db
+  WORDPRESS_DB_USER: root
+  WORDPRESS_DB_PASSWORD: root
+
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "127.0.0.1:33060:3306"
+    volumes:
+      - db:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-proot", "--silent"]
+      interval: 3s
+      retries: 30
+
+  source:
+    image: wordpress:php8.0-apache
+    depends_on: { db: { condition: service_healthy } }
+    ports: ["127.0.0.1:8081:80"]
+    environment: { <<: *wp-env, WORDPRESS_DB_NAME: source }
+    volumes:
+      - ./sites/source:/var/www/html
+      - ../plugin:/var/www/html/wp-content/plugins/enigmic-site-tools
+      - ../vendor:/var/www/html/wp-content/plugins/enigmic-site-tools/vendor:ro
+      - ./mu/enigmic-dev.php:/var/www/html/wp-content/mu-plugins/enigmic-dev.php:ro
+
+  dest:
+    image: wordpress:php8.0-apache
+    depends_on: { db: { condition: service_healthy } }
+    ports: ["127.0.0.1:8082:80"]
+    environment: { <<: *wp-env, WORDPRESS_DB_NAME: dest }
+    volumes:
+      - ./sites/dest:/var/www/html
+      - ./mu/enigmic-dev.php:/var/www/html/wp-content/mu-plugins/enigmic-dev.php:ro
+
+  update:
+    profiles: [update]
+    image: wordpress:php8.0-apache
+    depends_on: { db: { condition: service_healthy } }
+    ports: ["127.0.0.1:8083:80"]
+    environment: { <<: *wp-env, WORDPRESS_DB_NAME: updatetest }
+    volumes:
+      - ./sites/update:/var/www/html
+
+  # WP-CLI against each site: docker compose -f dev/docker-compose.yml run --rm cli-source wp plugin list
+  cli-source:
+    profiles: [cli]
+    image: wordpress:cli-php8.0
+    user: "33:33"
+    environment: { <<: *wp-env, WORDPRESS_DB_NAME: source }
+    volumes:
+      - ./sites/source:/var/www/html
+      - ../plugin:/var/www/html/wp-content/plugins/enigmic-site-tools
+      - ../vendor:/var/www/html/wp-content/plugins/enigmic-site-tools/vendor:ro
+      - ./mu/enigmic-dev.php:/var/www/html/wp-content/mu-plugins/enigmic-dev.php:ro
+      - ./e2e:/e2e:ro
+  cli-dest:
+    profiles: [cli]
+    image: wordpress:cli-php8.0
+    user: "33:33"
+    environment: { <<: *wp-env, WORDPRESS_DB_NAME: dest }
+    volumes:
+      - ./sites/dest:/var/www/html
+      - ./mu/enigmic-dev.php:/var/www/html/wp-content/mu-plugins/enigmic-dev.php:ro
+      - ./e2e:/e2e:ro
+  cli-update:
+    profiles: [cli]
+    image: wordpress:cli-php8.0
+    user: "33:33"
+    environment: { <<: *wp-env, WORDPRESS_DB_NAME: updatetest }
+    volumes:
+      - ./sites/update:/var/www/html
+      - ../dist:/dist:ro
+
+volumes:
+  db:

@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.0"
+          tools: composer:v2
+      - run: composer validate --strict
+      - run: composer install --no-interaction --no-progress
+      - run: vendor/bin/phpcs
+      - run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+
+  unit:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ["8.0", "8.1", "8.2", "8.3", "8.4"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer:v2
+      - run: composer install --no-interaction --no-progress
+      - run: vendor/bin/phpunit
+
+  integration:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ["8.0", "8.4"]
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: enigmic_tests
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -proot --silent"
+          --health-interval=5s --health-retries=20
+    env:
+      ENIGMIC_TEST_DB_HOST: 127.0.0.1:3306
+      ENIGMIC_WP_CLI: /tmp/wp-cli.phar
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli
+          tools: composer:v2
+      - run: curl -fsSL -o /tmp/wp-cli.phar https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
+      - run: composer install --no-interaction --no-progress
+      - run: vendor/bin/phpunit -c phpunit-integration.xml.dist
+
+  build:
+    runs-on: ubuntu-latest
+    needs: [lint, unit, integration]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.0"
+          tools: composer:v2
+      - run: composer install --no-interaction --no-progress
+      - run: bin/build.sh
+      - run: bin/build.sh HEAD --php74
+      # The 7.4 build must parse on PHP 7.4, including vendor/.
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "7.4"
+      - run: |
+          mkdir -p dist/check74 && unzip -q dist/enigmic-site-tools-php74.zip -d dist/check74
+          find dist/check74 -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+      - uses: actions/upload-artifact@v7
+        with:
+          name: enigmic-site-tools
+          path: |
+            dist/enigmic-site-tools.zip
+            dist/enigmic-site-tools-php74.zip

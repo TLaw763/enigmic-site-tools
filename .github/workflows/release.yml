@@ -1,0 +1,36 @@
+name: Release
+
+# Push a tag matching the plugin version (e.g. v0.1.0) to publish a release. Sites update
+# from the enigmic-site-tools.zip asset attached here; PHP 7.4 installs from enigmic-site-tools-php74.zip.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.0"
+          tools: composer:v2
+      - run: composer install --no-interaction --no-progress
+      - run: vendor/bin/phpunit
+      - run: bin/build.sh "$GITHUB_REF_NAME"
+      - run: bin/build.sh "$GITHUB_REF_NAME" --php74
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "7.4"
+      - run: |
+          mkdir -p dist/check74 && unzip -q dist/enigmic-site-tools-php74.zip -d dist/check74
+          find dist/check74 -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/enigmic-site-tools.zip dist/enigmic-site-tools-php74.zip --title "$GITHUB_REF_NAME" --generate-notes --verify-tag

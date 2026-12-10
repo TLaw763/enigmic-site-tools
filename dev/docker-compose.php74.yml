@@ -1,0 +1,8 @@
+# Overlay: the dest site (playing a client host stuck on PHP 7.4) runs PHP 7.4 with the PHP 7.4
+# build, while the source stays on the main build. Enabled by ENIGMIC_DEST_PHP74=1 in the dev scripts.
+# The php7.4 images stopped at WordPress 6.1; the scripts install dev/wp-version (our minimum) over every site.
+services:
+  dest:
+    image: wordpress:php7.4-apache
+  cli-dest:
+    image: wordpress:cli-php7.4

@@ -10,3 +10,6 @@
 /dev/bin/
 /dev/sites/
 /dev/wp-tests/
+
+# assistant: personal Claude Code settings
+.claude/settings.local.json

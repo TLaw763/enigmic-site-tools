@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Checks that the project's context files exist and are consistent.
+# Run locally before committing and in CI. Exits non-zero on any problem.
+set -u
+cd "$(dirname "$0")/.." || exit 1
+
+fail=0
+err() { echo "FAIL: $*"; fail=1; }
+ok()  { echo "ok:   $*"; }
+
+required=(
+  AGENTS.md CLAUDE.md PROJECT_STATUS.md
+  context/SESSION-HANDOFF.md context/working-rules.md context/environment.md context/gotchas.md context/lessons.md
+  docs/decision-register.md docs/tracker.md docs/product-scope.md docs/architecture.md docs/roadmap.md
+  docs/handover/README.md
+)
+for f in "${required[@]}"; do
+  [ -f "$f" ] && ok "$f exists" || err "$f is missing"
+done
+
+# Unique IDs: an ID in the first table column, e.g. "| D-001 |"
+check_unique() {
+  local file=$1 prefix=$2
+  local dups
+  dups=$(grep -oE "^\| *${prefix}-[0-9]+ *\|" "$file" 2>/dev/null | tr -d '| ' | sort | uniq -d)
+  if [ -n "$dups" ]; then err "duplicate ${prefix} ids in $file: $(echo $dups)"; else ok "${prefix} ids unique in $file"; fi
+}
+check_unique docs/decision-register.md D
+check_unique docs/tracker.md T
+dups=$(grep -oE '^### R-[0-9]+' context/working-rules.md 2>/dev/null | sort | uniq -d)
+[ -n "$dups" ] && err "duplicate rule ids: $dups" || ok "R ids unique"
+
+# The handoff must keep its "First thing next session" section and a Last updated line.
+grep -q '^## First thing next session' context/SESSION-HANDOFF.md || err "handoff lacks '## First thing next session'"
+grep -q '^\*\*Last updated:\*\*' context/SESSION-HANDOFF.md || err "handoff lacks a '**Last updated:**' line"
+grep -q '^\*\*Last updated:\*\*' PROJECT_STATUS.md || err "PROJECT_STATUS.md lacks a '**Last updated:**' line"
+
+# Keep the handoff short: at most 2 session blocks (### YYYY-MM-DD ...) outside comments.
+blocks=$(awk '/<!--/{c=1} /-->/{c=0; next} !c && /^### [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/' context/SESSION-HANDOFF.md | wc -l | tr -d ' ')
+if [ "$blocks" -gt 2 ]; then err "handoff has $blocks session blocks; archive older ones to docs/session-notes/"; else ok "handoff has $blocks session block(s)"; fi
+
+# No obvious secrets in tracked text files.
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  if git ls-files -z | xargs -0 grep -IlE '(-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-ant-[A-Za-z0-9-]{20,})' 2>/dev/null | grep -v '^scripts/check-context.sh$'; then
+    err "possible secret in the files above"
+  else
+    ok "no obvious secrets in tracked files"
+  fi
+fi
+
+echo
+if [ $fail -eq 0 ]; then echo "check-context: all good"; else echo "check-context: problems found"; fi
+exit $fail

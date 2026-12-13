@@ -6,6 +6,13 @@ on:
   pull_request:
 
 jobs:
+  context:
+    name: Context files check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/check-context.sh
+
   lint:
     runs-on: ubuntu-latest
     steps:

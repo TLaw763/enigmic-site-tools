@@ -34,6 +34,9 @@
       "Bash(gh run view:*)",
       "Bash(gh repo view:*)",
       "Bash(bash scripts/:*)",
+      "Bash(bash scripts/next-task.sh:*)",
+      "Bash(bash scripts/archive.sh:*)",
+      "Bash(bash scripts/check-context.sh:*)",
       "Bash(uname:*)",
       "Bash(rg:*)",
       "Bash(ls:*)",
@@ -85,6 +88,17 @@
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh\"",
             "timeout": 30
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/task-reminder.sh\"",
+            "timeout": 5
           }
         ]
       }

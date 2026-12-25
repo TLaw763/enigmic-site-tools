@@ -1,6 +1,6 @@
 # YYYY-MM-DD: <topic>
 
-- **Kind:** archived handoff / incident / investigation
+- **Kind:** incident / investigation / check
 - **Machine:**
 - **Related:** T-…, D-…, PR #…
 

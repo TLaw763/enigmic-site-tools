@@ -43,7 +43,7 @@ As soon as the owner answers:
 1. Fill in the row in `docs/decision-register.md`: status `Accepted`, the chosen option, **the owner's words with the date** (for example `owner, 2026-11-20: "B for now, the database once there are accounts"`), consequences, and a revisit trigger.
 2. If it's architectural or costly to reverse, write `docs/adrs/NNNN-*.md` from the template.
 3. Update every doc and tracker item the decision touches (unblock items, add new ones it creates).
-4. Mention the D-number in the session's handoff block and in related commits and PRs.
+4. Mention the D-number in the task's note and in related commits and PRs.
 5. Tell the owner in one line: "Recorded as D-012 (Accepted). T-014 is unblocked."
 
 ## Pushing back

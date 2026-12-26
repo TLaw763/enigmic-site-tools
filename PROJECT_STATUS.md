@@ -2,7 +2,7 @@
 
 > One screen. The assistant updates it whenever the state changes. Details live in the linked files.
 
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-25
 
 | | |
 |---|---|
@@ -17,9 +17,10 @@
 - _none_
 
 ## Next up (top 3; full list in [tracker](docs/tracker.md))
-1. T-001: install Site Tools on the sites still running the two older plugins (the owner names the sites)
-2. T-002: Enigmic Monitor change for Site Tools (UI strings, retire the companion plugin, mirror paths)
-3. T-003: stop the self-updater's harmless 404 (it looks for the plugin header at the repo root)
+1. T-002: Enigmic Monitor change for Site Tools (UI strings, retire the companion plugin, mirror paths)
+2. T-003: stop the self-updater's harmless 404 (it looks for the plugin header at the repo root)
+
+Can't start yet: T-001, install Site Tools on the sites still running the two older plugins (waits on the owner, below).
 
 ## Waiting on the owner
 - T-001: which sites, and access to them

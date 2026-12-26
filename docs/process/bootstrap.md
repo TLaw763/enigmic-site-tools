@@ -6,7 +6,7 @@ Turns a freshly installed kit into **this** project. About an hour; it can stop 
 
 **If planning already started before the kit was installed** (an earlier conversation, a plan document, notes), draft every step from that first and ask only to confirm, fill gaps or correct. Don't make the owner say it twice.
 
-Write results into the files as you go. Commit after each step with `docs: bootstrap step N: …`. If the session was interrupted, check the handoff and `git log` to see which steps are done, and continue from there.
+Write results into the files as you go. Commit after each step with `docs: bootstrap step N: …`. If the session was interrupted, check `docs/tasks/T-001.md` (if there is one) and `git log` to see which steps are done, and continue from there.
 
 ## Step 1: Machine check
 Run read-only version checks for the tools this project needs (`git`, `gh auth status` showing the account name only, language runtimes, package manager, Docker if used) and fill in `context/environment.md`. Report anything missing with the exact install command. **Don't install anything without asking.**
@@ -33,14 +33,14 @@ Go through [starter-decisions.md](starter-decisions.md) one at a time in the for
 ## Step 5: Plan
 - Draft `docs/architecture.md` from the decisions.
 - Adjust `docs/roadmap.md` phases and gates to this project.
-- Break Phase 0 and the start of Phase 1 into tracker items (T-002 onward) with priority and who does each.
+- Break Phase 0 and the start of Phase 1 into tracker items (T-002 onward) with priority, urgency, who does each and what each one needs first. Check the order with `bash scripts/next-task.sh`.
 - Fill in `PROJECT_STATUS.md` and the project's `README.md`.
 - Put the real build and test commands into `context/environment.md`, `testing-and-verification.md`, `.claude/settings.json` (allow list) and `.github/workflows/ci.yml`.
 
 ## Step 6: First handoff
-Run the end-of-session protocol (AGENTS.md §2): handoff with a concrete "First thing next session", tracker, status, `bash scripts/check-context.sh`, commit, push. Tell the owner:
+Run the end-of-session protocol (AGENTS.md §2): archive T-001 (`bash scripts/archive.sh T-001 -`), rewrite the handoff as a short project summary, tracker, status, `bash scripts/check-context.sh`, commit, push. Tell the owner:
 
 > "Next time, open a session in this folder and say 'pick up where we left off'."
 
 ## Check it worked
-Open a fresh session and say only **"pick up where we left off"**. The reply should name the phase, the last thing done, what's in flight, what needs the owner and a recommended next step, with nothing explained again. If something's missing, fix the file that should have held it.
+Open a fresh session and say only **"pick up where we left off"**. The reply should name the phase, the last thing done, what's in flight, what needs the owner and exactly one next task, with nothing explained again. If something's missing, fix the file that should have held it.

@@ -14,6 +14,12 @@ if [ -f PROJECT_STATUS.md ]; then
   echo
 fi
 
+if [ -f scripts/next-task.sh ]; then
+  echo "--- Next task (scripts/next-task.sh; one outcome per session) ---"
+  bash scripts/next-task.sh --brief 2>&1 | head -n 20
+  echo
+fi
+
 if [ -f context/SESSION-HANDOFF.md ]; then
   echo "--- SESSION-HANDOFF.md: First thing next session ---"
   awk '/^## First thing next session/{p=1; next} /^## /{if(p) exit} p' context/SESSION-HANDOFF.md | head -n 40

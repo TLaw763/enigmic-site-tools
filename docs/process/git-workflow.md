@@ -6,6 +6,7 @@ How every change gets from an idea to `main`. The assistant runs all of this exc
 
 - `main` always builds and holds only reviewed work.
 - One branch per slice: `<type>/T-NNN-short-name`, for example `feat/T-012-csv-import` or `fix/T-019-login-redirect`.
+- The number in the name claims the task: `scripts/next-task.sh` won't offer it to another session while the branch exists. Delete branches you no longer need.
 - Types: `feat`, `fix`, `refactor`, `docs`, `test`, `build`, `chore`, `spike`.
 - Spike branches are throwaway. Their *findings* go into docs, the register or gotchas through a docs commit; their code is rewritten properly in a real slice.
 
@@ -47,7 +48,7 @@ T-012, D-005
 - **Only when the owner says "merge" for that specific PR** (R-001). "Looks good" isn't "merge"; if it's ambiguous, ask "merge #N?".
 - `gh pr merge N --squash --delete-branch -R owner/repo` (give the owner this exact line when CI is green; they may run it themselves), then `git switch main && git pull --ff-only`.
 - When the owner says a PR is merged, check `gh pr view N --json state` first. Pushing to a branch that was deleted on merge re-creates it.
-- Record the merged SHA in the tracker (move the item to Done) and in the handoff.
+- Finish the task (AGENTS.md §2, "When a task is finished"): lasting facts to the register or gotchas, then `bash scripts/archive.sh T-NNN "#N"` on an up-to-date `main`.
 - If `main` moved since the PR was opened: `git fetch && git rebase origin/main`, rebuild and retest, then `git push --force-with-lease` **on your own branch only**.
 - If merging deploys (a platform that deploys from `main`), merging *is* a production change: say so when asking.
 

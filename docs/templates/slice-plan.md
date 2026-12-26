@@ -1,6 +1,6 @@
 # Slice plan: T-NNN <title>
 
-> Required for work bigger than about a day, or anything touching several components. The owner approves it before code starts.
+> Save as `docs/phases/T-NNN-<name>.md`. Required for work bigger than about a day, or anything touching several components. The owner approves it before code starts.
 
 - **Tracker item / phase:** T-NNN · Phase N
 - **Decisions it depends on:** D-… (all must be `Accepted`)

@@ -1,57 +1,22 @@
 # Session handoff
 
-**Last updated:** 2026-12-13 · **Latest session:** _none yet_
+**Last updated:** 2026-12-25
 
 > Rules for this file (assistant):
-> - **First thing next session** always holds concrete, ordered steps (file, command, decision), never "continue the work".
-> - Session blocks go newest first. Keep only the latest **two** here; move older ones to `docs/session-notes/YYYY-MM-DD-<topic>.md` and add a link under **Archive**.
-> - Use absolute dates, PR numbers and commit SHAs. Record the owner's decisions in their own words (short quotes) *and* in the decision register.
-> - Mark each item as **verified**, **not verified (why)** or **not done**.
+> - A short summary of the **project** for whoever comes next, whatever their task. Rewrite it; it isn't a log. Limit: 8 KB.
+> - Where a **task** stands goes in `docs/tasks/T-NNN.md`. What's next comes from `bash scripts/next-task.sh`. Don't repeat either here.
+> - Use absolute dates, PR numbers and commit SHAs. The owner's decisions go in the decision register, in their words.
 
 ## First thing next session
 
-1. Ask the owner which sites still run the older plugins (T-001).
-2. Otherwise start T-002 (Enigmic Monitor change) on a branch in the Monitor repo.
+1. Say "pick up" (Claude Code: `/pickup`). `bash scripts/next-task.sh` names the task.
 
-## Sessions
+<!-- Add a step here only if every session must do or know it before picking a task, e.g. "main is red: see PR #12". Remove it when it's no longer true. -->
 
-<!-- Copy this block to the top of this section at the end of each session.
-
-### YYYY-MM-DD: <topic> (<machine>)
-
-**Shipped**
-- PR #N `<title>`: merged `<sha>` / open, waiting for review / draft
-
-**Verified**
-- <what ran and its result, e.g. "Build and typecheck clean; 14/14 unit tests passed">
-
-**Not verified**
-- <what didn't run and why, e.g. "Not checked on a phone: the owner will test tomorrow, checklist in PR #N">
-
-**Owner decisions** (also in the register)
-- D-0NN: "<owner's words>"
-
-**Open / next**
-- <items, with T-ids>
-
--->
-
-### 2026-12-13: project kit adopted
-
-**Shipped**
-- Branch `docs/project-kit`: status, handoff, decisions D-001 to D-007, tracker T-001 to T-003. PR open.
-
-**Verified**
-- `bash scripts/check-context.sh` passes.
-
-**Not verified**
-- No plugin code changed; CI runs on the PR.
-
-**Owner decisions**
-- D-007: put the repo on the project kit.
-
-**Open / next**
-- T-001 to T-003.
+## Where the project stands
+- v1.0.0 was released on 2026-12-10. The current phase is the rollout to the maintained sites ([roadmap](../docs/roadmap.md)): the older plugins are replaced site by site (T-001), and Enigmic Monitor learns to read Site Tools (T-002, a PR in the Monitor repo).
+- T-001 waits on the owner: which sites still run the older plugins, and access to them.
+- The repo has been on the project kit since 2026-12-13 (#1, `8dc0b30`, D-007). No plugin code has changed since 1.0.0 (`83a0dcf`).
 
 ## Archive
-- _none yet_
+- [Session of 2026-12-13 (project kit adopted)](../docs/archive/2026-12-13-handoff.md)

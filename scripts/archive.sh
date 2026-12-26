@@ -1,0 +1,228 @@
+#!/usr/bin/env bash
+# Archives a finished task. Nothing is deleted:
+#   - moves its note (docs/tasks/T-NNN*.md) and plan (docs/phases/T-NNN*.md) to docs/archive/
+#   - fixes the links to and from those files in every Markdown file
+#   - moves its row in docs/tracker.md to Done with its links and notes, and clears the pin
+#     if it was pinned
+#
+# Usage: bash scripts/archive.sh T-NNN <PR, SHA or ->     for example: archive.sh T-012 "#34"
+#        --date YYYY-MM-DD   the day it was finished (default: today)
+#
+# Before running it, put the lasting facts from the note in the decision register or
+# context/gotchas.md. It doesn't commit: check `git diff HEAD`, then commit.
+# If anything is wrong it stops before changing a file.
+set -euo pipefail
+export LC_ALL=C
+
+usage() { awk 'NR > 1 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$0" >&2; exit 2; }
+die() { echo "archive: $*" >&2; exit 1; }
+
+id="" ref="" date="$(date +%Y-%m-%d)"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --date) [ $# -ge 2 ] || usage; date=$2; shift ;;
+    -h|--help|--*) usage ;;
+    *) if [ -z "$id" ]; then id=$1; elif [ -z "$ref" ]; then ref=$1; else usage; fi ;;
+  esac
+  shift
+done
+[[ "$id" =~ ^T-[0-9]+$ ]] && [ -n "$ref" ] || usage
+[[ "$date" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || usage
+cd "$(dirname "$0")/.."
+tracker=docs/tracker.md
+[ -f "$tracker" ] || die "no $tracker"
+
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+moves="$tmp/moves"; : > "$moves"   # old path <tab> new path
+links=""
+# By number, so T-5 finds T-005.md too.
+name='^T-([0-9]+)(-.*)?[.]md$'
+for f in docs/tasks/T-*.md docs/phases/T-*.md; do
+  [ -f "$f" ] && [[ "${f##*/}" =~ $name ]] && [ $((10#${BASH_REMATCH[1]})) -eq $((10#${id#T-})) ] || continue
+  kind=note; case "$f" in docs/phases/*) kind=plan ;; esac
+  to="docs/archive/${f##*/}"
+  if cut -f2 "$moves" | grep -qxF "$to"; then to="${to%.md}-$kind.md"; fi
+  [ ! -e "$to" ] || die "$to already exists"
+  printf '%s\t%s\n' "$f" "$to" >> "$moves"
+  links="$links$kind"$'\t'"${f#docs/}"$'\t'"archive/${to##*/}"$'\n'
+done
+
+# 1. The tracker: move the row to the end of the Done table.
+AR_ID="$id" AR_REF="$ref" AR_LINKS="$links" AR_DATE="$date" awk '
+function trim(s) { gsub(/^[ \t\r]+|[ \t\r]+$/, "", s); return s }
+function split_row(line, cell,   n, i) {
+  line = trim(line); gsub(/\\[|]/, ESC, line)
+  sub(/^[|]/, "", line); sub(/[|]$/, "", line)
+  n = split(line, cell, /[|]/)
+  for (i = 1; i <= n; i++) { gsub(ESC, "\\|", cell[i]); cell[i] = trim(cell[i]) }
+  return n
+}
+function escape(s) { gsub(/[|]/, "\\|", s); return s }
+# The task number in an ID cell, which may be bold or a link.
+function task(s) { gsub(/[][*` ]/, "", s); sub(/\(.*/, "", s); return s ~ /^T-[0-9]+/ ? substr(s, 3) + 0 : "" }
+
+BEGIN { ESC = sprintf("%c", 1); want = substr(ENVIRON["AR_ID"], 3) + 0; section = "active"; level = 0 }
+{ line[NR] = $0 }
+/^[ \t]*```/ { fence = !fence; in_table = 0; prev = ""; next }
+fence { next }
+comment { if (/-->/) comment = 0; next }
+/<!--/ && !/-->/ { comment = 1; in_table = 0; prev = ""; next }
+/^#+[ \t]/ {
+  match($0, /^#+/); lv = RLENGTH; h = tolower(trim(substr($0, lv + 1)))
+  if (h ~ /^done/) { section = "done"; level = lv }
+  else if (h ~ /^(inbox|ideas)/) { section = "ideas"; level = lv }
+  else if (lv <= level || level == 0) { section = "active"; level = 0 }
+}
+/^[ \t]*[*][*]Pin:[*][*]/ && match($0, /T-[0-9]+/) {
+  if (substr($0, RSTART + 2, RLENGTH - 2) + 0 == want) line[NR] = "**Pin:** _none_"
+}
+!/^[ \t]*[|]/ { in_table = 0; prev = ""; next }
+!in_table && prev != "" && /^[-:| \t\r]+$/ && /-/ {
+  for (k in head) delete head[k]
+  n = split_row(prev, c); idcol = 1; item = 2; linkcol = notecol = 0
+  for (k = 1; k <= n; k++) {
+    h = tolower(c[k]); head[k] = h
+    if (h == "id") idcol = k
+    if (h == "item" || h == "task" || h == "title") item = k
+    if (h == "link") linkcol = k
+    if (h == "notes") notecol = k
+  }
+  if (section == "done" && !done_at) { done_at = NR; ncol = n; for (k = 1; k <= n; k++) dhead[k] = head[k]; didcol = idcol; ditem = item }
+  in_table = 1; next
+}
+!in_table { prev = $0; next }
+{
+  for (k in c) delete c[k]
+  split_row($0, c)
+  if (section == "done") {
+    if (done_at) done_at = NR
+    if (task(c[idcol]) == want) already = 1
+  } else if (section == "active" && !row && task(c[idcol]) == want) {
+    row = NR; name = c[idcol]; title = c[item]
+    if (linkcol) oldlink = c[linkcol]
+    if (notecol) oldnote = c[notecol]
+  }
+}
+END {
+  if (row && already) { print "archive: " ENVIRON["AR_ID"] " is under both Active and Done in the tracker" | "cat 1>&2"; exit 1 }
+  if (!row && !already) { print "archive: " ENVIRON["AR_ID"] " is not in the tracker" | "cat 1>&2"; exit 1 }
+  if (row && !done_at) { print "archive: the tracker has no table under a Done heading" | "cat 1>&2"; exit 1 }
+  if (row) {
+    # The reference, links to the archived files, then what the row said under Link and Notes.
+    ref = escape(ENVIRON["AR_REF"]); put = 0; new = "|"
+    n = split(ENVIRON["AR_LINKS"], file, "\n")
+    for (i = 1; i < n; i++) {
+      split(file[i], f, "\t")
+      if (!index(oldlink, "(" f[2])) ref = ref " · [" f[1] "](" f[3] ")"
+    }
+    if (oldlink != "" && oldlink != ENVIRON["AR_REF"]) ref = ref " · " oldlink
+    if (oldnote != "") ref = ref " · " oldnote
+    for (k = 1; k <= ncol; k++) {
+      v = ""
+      if (k == didcol) v = name
+      else if (k == ditem) v = title
+      else if (dhead[k] ~ /^(done|date|finished)/) v = ENVIRON["AR_DATE"]
+      else if (!put && dhead[k] ~ /(^|[^a-z])(prs?|sha|links?)([^a-z]|$)/) { v = ref; put = 1 }
+      new = new " " v (v == "" ? "|" : " |")
+    }
+    if (!put) { print "archive: the Done table has no PR, SHA or Link column" | "cat 1>&2"; exit 1 }
+  }
+  for (i = 1; i <= NR; i++) {
+    if (i != row) print line[i]
+    if (row && i == done_at) print new
+  }
+}
+' "$tracker" > "$tmp/tracker"
+
+# 2. Links. Every Markdown file is rewritten into $tmp first.
+md_files() {
+  if [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = true ]; then
+    git ls-files -z -co --exclude-standard -- '*.md'
+  else
+    find . \( -name .git -o -name node_modules \) -prune -o -type f -name '*.md' -print0
+  fi
+}
+mkdir "$tmp/new"; : > "$tmp/changed"; count=0
+while IFS= read -r -d '' f; do
+  f="${f#./}"
+  if [ ! -f "$f" ] || [ -L "$f" ]; then continue; fi
+  from="$f"; [ "$f" != "$tracker" ] || from="$tmp/tracker"
+  AR_FILE="$f" awk '
+function dir(p) { return (p ~ /\//) ? substr(p, 1, match(p, /\/[^\/]*$/) - 1) : "" }
+# "docs/tasks" + "../phases/x.md" = "docs/phases/x.md"
+function resolve(d, p,   n, i, part, keep, out) {
+  n = split((d == "" ? "" : d "/") p, part, "/"); keep = 0
+  for (i = 1; i <= n; i++) {
+    if (part[i] == "" || part[i] == ".") continue
+    if (part[i] == ".." && keep > 0 && part[keep] != "..") keep--
+    else part[++keep] = part[i]
+  }
+  out = ""
+  for (i = 1; i <= keep; i++) out = out (i > 1 ? "/" : "") part[i]
+  return out
+}
+function relative(d, p,   n, m, i, a, b, out) {
+  n = split(d, a, "/"); m = split(p, b, "/"); out = ""
+  for (i = 1; i <= n && i < m && a[i] == b[i]; i++) ;
+  for (n = n - i + 1; n > 0; n--) out = out "../"
+  for (; i <= m; i++) out = out b[i] (i < m ? "/" : "")
+  return out
+}
+function fix_link(t,   path, tail, goal) {
+  if (t ~ /^[A-Za-z][A-Za-z0-9+.-]*:/ || t ~ /^[\/#<?]/) return t
+  path = t; tail = ""
+  if (match(t, /[#?]/)) { path = substr(t, 1, RSTART - 1); tail = substr(t, RSTART) }
+  goal = resolve(OLD, path); if (goal in MOVED) goal = MOVED[goal]
+  if (resolve(NEW, path) == goal) return t
+  return relative(NEW, goal) (path ~ /\/$/ ? "/" : "") tail
+}
+# Paths written from the repo root in plain text, such as `docs/tasks/T-012.md`.
+function fix_text(s,   old, out, at, before, after) {
+  for (old in MOVED) {
+    out = ""
+    while ((at = index(s, old)) > 0) {
+      before = at > 1 ? substr(s, at - 1, 1) : (out == "" ? "" : substr(out, length(out), 1))
+      after = substr(s, at + length(old), 1)
+      out = out substr(s, 1, at - 1) ((before ~ /[A-Za-z0-9_.\/-]/ || after ~ /[A-Za-z0-9_-]/) ? old : MOVED[old])
+      s = substr(s, at + length(old))
+    }
+    s = out s
+  }
+  return s
+}
+BEGIN { me = ENVIRON["AR_FILE"]; OLD = dir(me) }
+FILENAME == ARGV[1] { split($0, m, "\t"); MOVED[m[1]] = m[2]; next }
+!ready { NEW = (me in MOVED) ? dir(MOVED[me]) : OLD; ready = 1 }
+{
+  # at and len are kept because fix_link calls match() too.
+  out = ""; rest = $0
+  if (match(rest, /^\[[^]]+\]:[ \t]*/)) {           # [name]: path
+    out = substr(rest, 1, RLENGTH); rest = substr(rest, RLENGTH + 1)
+    match(rest, /^[^ \t\r]*/); len = RLENGTH
+    out = out fix_link(substr(rest, 1, len)); rest = substr(rest, len + 1)
+  }
+  while (match(rest, /\]\([^() \t\r]+/)) {          # [text](path
+    at = RSTART; len = RLENGTH
+    out = out fix_text(substr(rest, 1, at + 1)) fix_link(substr(rest, at + 2, len - 2))
+    rest = substr(rest, at + len)
+  }
+  print out fix_text(rest)
+}' "$moves" "$from" > "$tmp/out"
+  # A last line without a newline gains one; only a real change counts.
+  if ! awk 1 "$f" | cmp -s - "$tmp/out"; then
+    count=$((count + 1)); mv "$tmp/out" "$tmp/new/$count"; printf '%s\n' "$f" >> "$tmp/changed"
+  fi
+done < <(md_files)
+
+# 3. Everything worked out: write the files and move the note and plan.
+n=0
+while IFS= read -r f; do
+  n=$((n + 1)); cat "$tmp/new/$n" > "$f"; echo "updated: $f"
+done < "$tmp/changed"
+while IFS=$'\t' read -r f to; do
+  mkdir -p docs/archive
+  if git ls-files --error-unmatch -- "$f" >/dev/null 2>&1; then git mv -- "$f" "$to"; else mv -- "$f" "$to"; fi
+  echo "moved:   $f -> $to"
+done < "$moves"
+[ -s "$moves" ] || echo "note:    $id has no note or plan file to move"
+echo "$id is archived. Check \`git diff HEAD\`, then commit."

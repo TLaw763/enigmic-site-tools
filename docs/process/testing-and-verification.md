@@ -18,7 +18,7 @@ Write down, per layer, the exact command and what the assistant needs to run it 
 - Tests use fixtures and throwaway databases, never real user or client data (R-002).
 - Keep fixtures small and describe each one: what's in it and which tests use it.
 
-## Reporting results (in the PR and the handoff)
+## Reporting results (in the PR and the task's note)
 
 ```
 Verification
@@ -33,7 +33,7 @@ Rules:
 - Quote real output. Never paraphrase a failure as a pass.
 - Say what *wasn't* covered and why.
 - "Works" requires the relevant layer to have actually run, with versions noted.
-- When the owner reports a manual check result, record it in the PR (a comment) and the handoff, in their words.
+- When the owner reports a manual check result, record it in the PR (a comment) and the task's note, in their words.
 
 ## When something fails that the assistant can't reproduce
 

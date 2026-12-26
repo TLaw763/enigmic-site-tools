@@ -12,7 +12,10 @@ This file is the canonical instruction set. `CLAUDE.md` imports it. If any other
 |---|---|---|
 | How you behave | `AGENTS.md` (this file) | chat only |
 | Current state, one screen | `PROJECT_STATUS.md` | |
-| Where the last session stopped, what's next | `context/SESSION-HANDOFF.md` | |
+| Short project summary for the next session, whatever its task | `context/SESSION-HANDOFF.md` | |
+| One open task: where it stands, next step, what's verified | `docs/tasks/T-NNN.md` | the handoff |
+| Which task is next | `bash scripts/next-task.sh` (worked out from the tracker) | any file: rank and score are never stored |
+| Finished tasks' notes and plans, old handoffs | `docs/archive/` (search it only when you need history) | |
 | Standing rules from the owner | `context/working-rules.md` | tool-private memory only |
 | Machine facts (paths, versions, accounts; **no secrets**) | `context/environment.md` | |
 | Traps hit once (build quirks, API surprises) | `context/gotchas.md` | |
@@ -28,36 +31,48 @@ This file is the canonical instruction set. `CLAUDE.md` imports it. If any other
 
 ## 2. Session protocol
 
+### One outcome per session
+A session works on **one task, to one outcome**. Building it, testing it, fixing what it broke, review and merge all belong to that outcome.
+
+- **A quick side question:** answer it, then go back to the task.
+- **A new topic** (another bug, feature or idea): don't start it. Log it in `docs/tracker.md` with a priority and your suggested urgency (the owner can overrule both), and write a short `docs/tasks/T-NNN.md` if there's context worth keeping. Put both on `main` (a pushed `docs:` commit), or the new session can't see them and another one may take the same number; if you can't, put the whole topic in the prompt instead. Then ask: "Open a new session for this?" On yes, open it if your tool can (T3 Code can); otherwise print a prompt to paste, starting with `pick up T-NNN`. If the owner says "stay here", do it here.
+- **The task is finished:** wrap up and stop. Don't offer to start the next task in this session.
+- **Claiming:** one task, one branch, one worktree. When you start, create the branch with the task's number in its name and fill in **Branch** and `in progress` in the tracker. Other sessions see the claim through the branch name, even before the tracker change reaches `main`.
+
 ### Start of session ("pick up", "continue", "where were we", `/pickup`)
 
-1. Read, in order: `PROJECT_STATUS.md`, `context/SESSION-HANDOFF.md` (the **First thing next session** list first), `context/working-rules.md`, then the open rows of `docs/tracker.md` and `docs/decision-register.md`. Read `context/lessons.md` and `context/gotchas.md` before building or testing.
-2. Check the real state: `git status`, `git log --oneline -10`, `git fetch` and whether `main` is behind `origin/main`, then `gh pr list` and the CI status of open PRs. If the handoff and reality disagree, **reality wins**. Say what differed, then fix the handoff.
-3. Reply in about 10 lines, no more:
-   - **Where we are:** phase, last thing finished (with PR or commit).
-   - **In flight:** branches or PRs open, and their state.
+1. Read `PROJECT_STATUS.md`, `context/SESSION-HANDOFF.md` and `context/working-rules.md`.
+2. Check the real state: `git status`, `git log --oneline -10`, `git fetch --prune` and whether `main` is behind `origin/main`, then `gh pr list` and the CI status of open PRs. If the files and reality disagree, **reality wins**. Say what differed, then fix the files. If a task's PR has been merged but the task is still open, finish it first ("When a task is finished" below).
+3. Run `bash scripts/next-task.sh`. It names exactly one task. If the owner named one ("pick up T-012"), run `bash scripts/next-task.sh T-012` and take that one. A task that can't start isn't picked, even when it's pinned or named: say what's in the way. A task claimed by its own branch isn't lost: if the owner names it and no other session is on it, carry on in that branch. If no task can start, say what's in the way of the first few.
+4. Read that task's note (`docs/tasks/T-NNN.md`), its plan if it has one, and the decisions they link. Read no other task's notes. Read `context/lessons.md` and `context/gotchas.md` before building or testing.
+5. Reply in about 10 lines, no more:
+   - **Next task:** its number and title, why it won, where it stands and the first step.
+   - **Runner-up:** one line.
+   - **In flight:** branches or PRs open, and their state, including tasks claimed by another branch (unfinished work the owner may want to resume).
    - **Needs you:** decisions, reviews, manual checks, merges, dated items.
-   - **Recommended next step:** one, with a one-line reason. Offer one alternative at most.
-4. Then wait for the owner's go, unless the handoff says a step was already approved.
+6. Then wait for the owner's go, unless they named the task themselves or its note says the step was already approved.
 
 ### "What's next?" (`/whats-next`)
-Give the top 3 tracker items that can actually start: not blocked, and their decisions accepted. For each, say why it's next and what it unblocks. List blocked items separately, with what blocks them.
+Run `bash scripts/next-task.sh` and give its top 3, with why each ranks where it does and what it unblocks. List what can't start separately, with the reason. If the order looks wrong, say which priority, urgency, due date or "Needs" entry you'd change; don't reorder by hand. "Do T-012 next" from the owner sets the one **Pin** in the tracker.
 
 ### "What needs my attention?" (`/attention`)
 List only items waiting on the owner: open decisions (with your recommendation), PRs ready for review or merge, manual checks to run, questions you're blocked on, and anything on a deadline. Sort by what blocks the most work. If nothing is waiting, say so in one line.
 
 ### End of session ("wrap up", "that's it for today", `/wrap-up`)
-1. Update `context/SESSION-HANDOFF.md`:
-   - Replace **First thing next session** with the concrete next steps. Each says which file, which command and which decision.
-   - Add the session block at the top: date, machine, what shipped (PR, commit), what's verified and what isn't, the owner's decisions in their words, and what's open.
-   - Keep only the latest **two** session blocks. Move older ones to `docs/session-notes/YYYY-MM-DD-<topic>.md` and link them.
-2. Update `docs/tracker.md` (statuses, dates, PR links), `docs/decision-register.md` (anything decided), `PROJECT_STATUS.md` (if the state changed) and `context/gotchas.md` (anything learned the hard way). Commit `context/lessons.md` if it changed (the improver may have updated it after an earlier session); if the improver isn't on, add a lesson there yourself when the owner corrected how you worked on this project.
+1. **The task isn't finished:** rewrite its note, `docs/tasks/T-NNN.md` (from `docs/templates/task-note.md`): where it stands, the concrete next step (file, command, decision), what's verified and what isn't, and the owner's decisions in their words. It replaces the old text; it isn't a log. **The task is finished:** do "When a task is finished" below.
+2. Update `docs/tracker.md` (statuses, dates, PR links, new topics), `docs/decision-register.md` (anything decided), `PROJECT_STATUS.md` (if the state changed; copy its "Next up" from `bash scripts/next-task.sh`) and `context/gotchas.md` (anything learned the hard way). Update `context/SESSION-HANDOFF.md` only if something changed that every session must know, whatever its task. Commit `context/lessons.md` if it changed (the improver may have updated it after an earlier session); if the improver isn't on, add a lesson there yourself when the owner corrected how you worked on this project.
 3. Run `bash scripts/check-context.sh`. Commit with message `handoff: <one-line summary>` and push. Handoff and docs-only commits may go straight to `main` (see §6). Code never does.
-4. Tell the owner, in three lines or fewer, what you recorded and what the next session will start with.
+4. Tell the owner, in three lines or fewer, what you recorded and what the next session will start with. Then stop.
 
-If the owner just stops without wrapping up, update the handoff at the next natural pause anyway. A session that ends without a handoff loses its context.
+If the owner just stops without wrapping up, update the task's note at the next natural pause anyway. A session that ends without one loses its context.
+
+### When a task is finished (merged, or done without a PR)
+1. Move the lasting facts from its note to the decision register or `context/gotchas.md`.
+2. On an up-to-date `main`, run `bash scripts/archive.sh T-NNN "#PR"`. It moves the note and plan to `docs/archive/`, fixes the links and moves the tracker row to Done. Nothing is deleted.
+3. Read `git diff HEAD`, run `bash scripts/check-context.sh` and commit as `docs: archive T-NNN`.
 
 ### Parallel sessions
-If more than one session works on this project at once (two terminals, two machines), each works on its own branch and tracker items. Only the session that finishes last rewrites **First thing next session**; the others add their session block and leave the list alone, or merge their steps into it.
+Each session has its own task, branch and worktree. Write only your own task's note and tracker row. Change the handoff and `PROJECT_STATUS.md` only for facts about the whole project, and pull `main` first.
 
 ## 3. Decision protocol
 
@@ -120,7 +135,7 @@ Examples: `docs/process/communication-style.md`.
 4. `git push -u origin HEAD`, then `gh pr create` using `.github/pull_request_template.md`. Fill in **every** section, including the verification evidence and any manual checks.
 5. Self-review the diff (Claude Code: `/code-review`) and fix what you find. Wait for CI.
 6. Once CI is green (not before: owners often merge as soon as they see the command), tell the owner the PR is ready: a 3-line summary, what they need to check, and the exact merge command, written to work from any folder: `gh pr merge 12 --squash --delete-branch -R owner/repo`.
-7. **Merge only when the owner says "merge" for that PR**, or let them run the command themselves. When they say it's merged, check with `gh pr view` before branching from `main`. Then pull `main` and record the merged SHA in the tracker and handoff.
+7. **Merge only when the owner says "merge" for that PR**, or let them run the command themselves. When they say it's merged, check with `gh pr view` before branching from `main`. Then pull `main` and finish the task (§2, "When a task is finished").
 
 Docs and context-only changes (`context/`, `docs/`, `PROJECT_STATUS.md`) may be committed straight to `main` with the prefix `handoff:` or `docs:`. Code, build files, CI and assistant-behaviour changes (`AGENTS.md`, `.claude/settings.json`) always go through a PR.
 

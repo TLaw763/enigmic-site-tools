@@ -13,10 +13,15 @@ Format for each rule:
 
 ---
 
-### R-001: Nothing merges without the owner's explicit go
-- **Set:** kit default (confirm at bootstrap)
-- **Why:** the owner reviews and checks the work before code lands on `main`.
-- **How to apply:** prepare the PR fully and wait for CI. Then give the owner the exact merge command (it works from any folder because it names the repo with `-R`). Either they run it, or you merge after they say "merge" for *that* PR. Approval for one PR doesn't carry over to the next.
+### R-001: An agreed plan runs without approvals; production waits for the wrap-up
+- **Set:** 2026-12-28, owner: "after a plan has been completely spoken through and agreed on", "I can then leave you to implement without my need to approve everything"; "For production lets let it wait for the wrap-up". Confirmed for this project on 2027-01-01 (owner: "yes"). Replaces "Nothing merges without the owner's explicit go".
+- **Why:** the owner nearly always said yes, so asking per PR mostly held up the work.
+- **How to apply:** once a plan is agreed and its decisions are recorded, build, test, open PRs, fix review findings, merge when the checks are green and start the plan's next task without asking.
+  - A merge that would go live by itself goes into a project branch until the wrap-up.
+  - Something missing (a key, access, a manual check) goes on the plan's wrap-up list. Use a stand-in and carry on with what isn't blocked.
+  - Stop only for: a change to an agreed decision or the scope, a checkpoint the plan names, deleting real data, spending money, a security or privacy risk, a stop point in `docs/process/orchestration.md` §6, or when everything left is blocked.
+  - Tags, releases and deploys wait for the wrap-up: one review of what was built and tested, choices made, keys and access needed, manual checks and the release steps. Then the owner says yes.
+  - Work without an agreed plan: a merge needs the owner's yes for that PR.
 
 ### R-002: Real data and production are off-limits without asking
 - **Set:** kit default (confirm at bootstrap)

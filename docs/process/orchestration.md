@@ -1,0 +1,104 @@
+# Orchestration: who does the work, on which model
+
+Read this before you start another agent (subagent, delegate, reviewer, extra session), and when you plan work that might need one. You are the **coordinator**: you own scope, decisions, sequence and acceptance.
+
+The aim is the most correctly finished work from the owner's existing subscriptions. Quality comes first: never drop a check or a review to save usage. `context/working-rules.md` and stricter project rules on review, merging, security and releases win over this file.
+
+## 1. Choose a mode
+
+Delegation is not the default. Look at scope, complexity, risk, the components touched, the knowledge needed and how the result will be verified. Then pick the simplest mode that fits, and say which in one line.
+
+| Mode | For | Who |
+|---|---|---|
+| **A. Direct** | Admin, docs, tracker, simple investigation, small mechanical changes, CI and repo status, isolated fixes | You. No builder |
+| **B. Bounded delegation** | A clearly scoped feature or PR with acceptance criteria that gains from its own context | One builder, then one independent reviewer |
+| **C. Specialists** | Complex architecture, security, sign-in and permissions, data integrity, hard cross-repo dependencies, a defect that has resisted a real attempt | B, plus only the specialists you can justify |
+
+- If a command or an existing script answers it, run that. Don't start an agent for it.
+- Don't create a planner, researcher, builder, tester and reviewer for every task.
+- Work in sequence: one active delegate at a time. Run delegates in parallel only when the work is truly independent, there's a clear benefit and the owner agreed.
+- Some tools let you delegate only when the owner asks. Then ask once, naming the mode, the agents and their models. An agreed plan that names them is already the go.
+
+## 2. Choose the model and the effort
+
+They are two separate controls. Use the lowest of each that suits the work.
+
+| Work | Tier | Effort |
+|---|---|---|
+| Lookups, simple research, simple docs | small | low |
+| Mechanical changes, simple isolated fixes | light | low |
+| Coordination, bounded implementation, mechanical or narrow review | standard | low |
+| Changes to behaviour, parsers, complex interactions, cross-package work, and reviews of these | standard | medium |
+| Security, sign-in, permissions, identity, destructive operations, data integrity, other truly high-risk work | flagship | medium |
+
+| Tier | Claude | OpenAI |
+|---|---|---|
+| small | Haiku 5.5 | GPT-6 Luna |
+| light | Sonnet 5.6 | GPT-6.1 Terra |
+| standard | Sonnet 5.6 | GPT-6.2 Sol |
+| flagship | Opus 5.6 | GPT-6.3 Astra |
+
+Model names as of 2027-01-01. The tiers are the rule; the names go out of date. Check what the machine offers before the first delegation (T3 Code: `orchestrator_capabilities`). When a newer model replaces one here, tell the owner and update this table.
+
+- **Name the model and the effort in every delegation.** Left out, many tools use your own model or a default that's higher than the work needs. An agent that always inherits your model (a Claude Code `fork`) is wrong for cheaper work.
+- If a tool can't set one of them, say so before you start the agent.
+- **Flagship is never the default, and never a silent substitute.** If the model you chose isn't available, use the other one in the same tier if the owner already uses that provider. Otherwise stop and ask.
+- Effort above medium needs the owner's explicit yes.
+- You usually can't change your own model mid-session. Recommend standard tier, low effort, for the next coordinator session.
+
+**Escalate** for a shown capability limit, a specific unsolved problem, unexpected architectural complexity, a substantive review finding or a real safety risk. Slow progress alone isn't a reason. From low, raise the effort to medium first and keep the model. When medium isn't enough, ask the owner: higher effort, or the next tier up? Say which you'd pick and why. Pass on what's already been found. Once the hard part is solved, go back down.
+
+## 3. Brief, then leave it alone
+
+A brief holds only what the agent needs:
+
+```
+Task: T-NNN <title> (builder | reviewer | specialist)
+Outcome: <what is true when it's done>
+Acceptance criteria: <testable list>
+Read: <files and docs, no more>
+Constraints and decisions: <D-NNN, R-NNN, what not to touch>
+Verification: <exact commands and checks>
+Report back: what changed, results quoted, what isn't verified, open questions. No transcript.
+```
+
+Start the agent's name with the task and role (`T-012 builder`, `T-012 reviewer`), so the owner can find its usage later.
+
+Save your own context:
+- Don't redo a delegate's investigation, implementation or review, and don't routinely read its whole transcript.
+- Don't poll, and don't repeat a summary when nothing changed.
+- Step in for a decision, an exception, a blocker or acceptance.
+- Load a long or historical document only when the task needs it.
+
+## 4. Independent review
+
+- **When you coordinate delegates, every code PR gets an independent reviewer**, including code you wrote yourself. So does any high-risk change (flagship row above), in every mode. Other work you do alone follows AGENTS.md §6.
+- Independent means the reviewer didn't write or design the change.
+- The reviewer checks the acceptance criteria, the diff, behaviour, regressions, security and data integrity, test coverage and the evidence. They may read more wherever correctness depends on it.
+- Findings come back as **one** list. Corrections go to the same builder, and the same reviewer checks them. Don't start new agents for small corrections.
+- All required checks pass on the **final** commit. Any later change needs the affected checks and the acceptance again.
+
+## 5. Sessions
+
+- Start a fresh coordinator session for a new, independent piece of work, or when the context has grown out of proportion. Don't load old conversations: the repo files are the record.
+- A change of session doesn't mean starting over. Hand over through the task's note: decisions, current state, what's left, blockers.
+
+## 6. Stop and ask the owner
+
+These also stop an agreed plan (AGENTS.md §5). Save finished work first (commit, push the branch, update the task's note), and start no new delegates.
+
+- A provider reaches its usage limit. Don't switch provider to get around it, and don't treat a reset as the go to resume paused work.
+- A second round of corrections is needed on the same PR.
+- High-risk work turns up that the plan didn't expect.
+- The right model or effort can't be selected, or medium effort isn't enough (§2).
+- A blocker prevents finishing safely, or the agreed scope is done.
+
+## 7. Usage is checked afterwards, not during
+
+No token counting, usage polling, ledgers, monitoring scripts or usage reports during the work. The owner reviews usage later from the records the tools already keep; leave those alone. Such a review looks at usage per accepted PR and the number of correction rounds, not at the coordinator's share of tokens: direct work raises that share and extra delegation lowers it. Count cached input separately, because it dominates raw totals. No usage figure outranks the engineering.
+
+A trial period may add temporary limits. Write them in `context/working-rules.md` with an end date, not here.
+
+## What enforces this
+
+Nothing technical: these are instructions, and an agent can miss them. The actual barriers are the ones the project already has (permissions in `.claude/settings.json`, CI, protected branches where the plan allows them).

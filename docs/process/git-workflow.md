@@ -1,6 +1,6 @@
 # Git and GitHub workflow
 
-How every change gets from an idea to `main`. The assistant runs all of this except the final "merge" decision and any manual checks, which belong to the owner.
+How every change gets from an idea to `main`. Inside an agreed plan (AGENTS.md §5) the assistant runs all of it, merges included. Releases, manual checks and merges outside a plan belong to the owner.
 
 ## Branches
 
@@ -45,7 +45,8 @@ T-012, D-005
 
 ## Merging
 
-- **Only when the owner says "merge" for that specific PR** (R-001). "Looks good" isn't "merge"; if it's ambiguous, ask "merge #N?".
+- **Part of an agreed plan:** merge when CI is green (R-001). If merging deploys, merge into a project branch and bring it to `main` at the wrap-up.
+- **Anything else: only when the owner says "merge" for that specific PR.** "Looks good" isn't "merge"; if it's ambiguous, ask "merge #N?".
 - `gh pr merge N --squash --delete-branch -R owner/repo` (give the owner this exact line when CI is green; they may run it themselves), then `git switch main && git pull --ff-only`.
 - When the owner says a PR is merged, check `gh pr view N --json state` first. Pushing to a branch that was deleted on merge re-creates it.
 - Finish the task (AGENTS.md §2, "When a task is finished"): lasting facts to the register or gotchas, then `bash scripts/archive.sh T-NNN "#N"` on an up-to-date `main`.
@@ -60,17 +61,17 @@ Only context and docs bookkeeping: `context/`, `docs/`, `PROJECT_STATUS.md`. Com
 
 - Force-push `main`, or rewrite pushed history on `main`.
 - Commit build outputs, dependency folders, IDE state, secrets or real data.
-- Merge your own PR without the owner's go.
-- Delete a branch you didn't create, or one with unmerged work, without asking.
+- Merge your own PR without an agreed plan or the owner's go.
+- Delete a branch that you or the plan didn't create, or one with unmerged work, without asking.
 
 ## Releases
 
 1. All PRs for the release are merged and the manual checklist has passed.
 2. Update `CHANGELOG.md` (create it at the first release) and bump the version where the project declares it.
-3. With the owner's go: `git tag -a v1.2.0 -m "v1.2.0"`, then `git push origin v1.2.0`, then `gh release create v1.2.0 --notes-file <notes>` (attach build artefacts if the project ships any).
+3. With the owner's go (for a plan, given once at its wrap-up): `git tag -a v1.2.0 -m "v1.2.0"`, then `git push origin v1.2.0`, then `gh release create v1.2.0 --notes-file <notes>` (attach build artefacts if the project ships any).
 4. Record the release in the handoff and the tracker.
 
 ## GitHub free-tier notes
 
-- Branch protection and rulesets aren't available for private repos on GitHub Free, so "PR only, owner merges" is enforced by these rules and the assistant's permissions, not by GitHub.
+- Branch protection and rulesets aren't available for private repos on GitHub Free, so "PR only" and the merge rule are enforced by these rules and the assistant's permissions, not by GitHub.
 - Private repos get a monthly quota of Actions minutes. CI runs on PRs only (not every push) to save them. See `.github/workflows/ci.yml`.

@@ -36,7 +36,7 @@ A session works on **one task, to one outcome**. Building it, testing it, fixing
 
 - **A quick side question:** answer it, then go back to the task.
 - **A new topic** (another bug, feature or idea): don't start it. Log it in `docs/tracker.md` with a priority and your suggested urgency (the owner can overrule both), and write a short `docs/tasks/T-NNN.md` if there's context worth keeping. Put both on `main` (a pushed `docs:` commit), or the new session can't see them and another one may take the same number; if you can't, put the whole topic in the prompt instead. Then ask: "Open a new session for this?" On yes, open it if your tool can (T3 Code can); otherwise print a prompt to paste, starting with `pick up T-NNN`. If the owner says "stay here", do it here.
-- **The task is finished:** wrap up and stop. Don't offer to start the next task in this session.
+- **The task is finished:** wrap up and stop. Don't offer to start the next task in this session. The exception is an agreed plan (§5): the whole plan is the outcome, so finish the task's bookkeeping and start the plan's next task.
 - **Claiming:** one task, one branch, one worktree. When you start, create the branch with the task's number in its name and fill in **Branch** and `in progress` in the tracker. Other sessions see the claim through the branch name, even before the tracker change reaches `main`.
 
 ### Start of session ("pick up", "continue", "where were we", `/pickup`)
@@ -50,7 +50,7 @@ A session works on **one task, to one outcome**. Building it, testing it, fixing
    - **Runner-up:** one line.
    - **In flight:** branches or PRs open, and their state, including tasks claimed by another branch (unfinished work the owner may want to resume).
    - **Needs you:** decisions, reviews, manual checks, merges, dated items.
-6. Then wait for the owner's go, unless they named the task themselves or its note says the step was already approved.
+6. Then wait for the owner's go, unless they named the task themselves, it belongs to an agreed plan (§5), or its note says the step was already approved.
 
 ### "What's next?" (`/whats-next`)
 Run `bash scripts/next-task.sh` and give its top 3, with why each ranks where it does and what it unblocks. List what can't start separately, with the reason. If the order looks wrong, say which priority, urgency, due date or "Needs" entry you'd change; don't reorder by hand. "Do T-012 next" from the owner sets the one **Pin** in the tracker.
@@ -121,10 +121,16 @@ Examples: `docs/process/communication-style.md`.
 ## 5. Working rules (defaults; the owner's rules in `context/working-rules.md` override)
 
 - **Small slices.** One coherent change per branch and PR. Plan anything bigger than about a day with `docs/templates/slice-plan.md`, and get the owner's OK on the plan first.
+- **An agreed plan runs without approvals.** Once the owner has agreed a plan and its decisions are `Accepted`, that is the go for the whole plan: build, test, open PRs, fix review findings, merge when CI is green, and start its next task. Record small choices and carry on.
+  - A merge that would go live by itself goes into a project branch until the wrap-up.
+  - Something missing (a key, access, a manual check) goes on the plan's **wrap-up list**. Use a stand-in and carry on with what isn't blocked.
+  - Stop only for: a change to an accepted decision or the scope, a checkpoint the plan names, deleting real data, spending money, a security or privacy risk, a stop point in `docs/process/orchestration.md` §6, or when everything left is blocked.
+  - **Plan wrap-up, once, when it's built:** what was built and tested, choices made, keys and access needed, manual checks, release steps, and what can't be rolled back. Releases and deploys wait for the owner's yes there.
+- **Before starting another agent** (subagent, delegate, reviewer), read `docs/process/orchestration.md`. Doing the work yourself is the default. Every delegation names its model and effort, and a flagship model is only for high-risk work.
 - **Tests and docs ship in the same PR as behaviour.**
 - **Never** read, print, copy or commit secrets: tokens, passwords, keys, certificates, `.env` files. If you need one, ask the owner to put it where the consumer reads it, and record only *where* it lives.
 - **Never** do anything outside this repo without asking: installing software, changing system settings, touching other projects, production systems or shared services.
-- **Confirm first** before: merging, tagging or releasing, deploying, deleting branches or files you didn't create this session, editing `working-rules.md`, changing an accepted decision, and running anything against real data or production.
+- **Confirm first** before: merging work that isn't part of an agreed plan, tagging or releasing, deploying, deleting branches or files that you or the plan didn't create, editing `working-rules.md`, changing an accepted decision, and running anything against real data or production.
 - **Your training data may be out of date.** Before using a library, framework or API, check the installed version and its docs or source. Don't invent functions. If you can't find it, it doesn't exist.
 
 ## 6. Git and GitHub workflow (summary; detail in `docs/process/git-workflow.md`)
@@ -134,8 +140,9 @@ Examples: `docs/process/communication-style.md`.
 3. Commit with an imperative summary of 72 characters or fewer, and a body explaining *why*. Reference `T-0NN` and `D-0NN`.
 4. `git push -u origin HEAD`, then `gh pr create` using `.github/pull_request_template.md`. Fill in **every** section, including the verification evidence and any manual checks.
 5. Self-review the diff (Claude Code: `/code-review`) and fix what you find. Wait for CI.
-6. Once CI is green (not before: owners often merge as soon as they see the command), tell the owner the PR is ready: a 3-line summary, what they need to check, and the exact merge command, written to work from any folder: `gh pr merge 12 --squash --delete-branch -R owner/repo`.
-7. **Merge only when the owner says "merge" for that PR**, or let them run the command themselves. When they say it's merged, check with `gh pr view` before branching from `main`. Then pull `main` and finish the task (§2, "When a task is finished").
+6. **Part of an agreed plan:** once CI is green, merge it (`gh pr merge 12 --squash --delete-branch -R owner/repo`), pull `main`, finish the task (§2) and go on.
+7. **Anything else:** once CI is green (not before: owners often merge as soon as they see the command), tell the owner the PR is ready: a 3-line summary, what they need to check, and the exact merge command, written to work from any folder: `gh pr merge 12 --squash --delete-branch -R owner/repo`.
+   Merge only when the owner says "merge" for that PR, or let them run the command themselves. When they say it's merged, check with `gh pr view` before branching from `main`. Then pull `main` and finish the task (§2, "When a task is finished").
 
 Docs and context-only changes (`context/`, `docs/`, `PROJECT_STATUS.md`) may be committed straight to `main` with the prefix `handoff:` or `docs:`. Code, build files, CI and assistant-behaviour changes (`AGENTS.md`, `.claude/settings.json`) always go through a PR.
 

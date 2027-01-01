@@ -1,7 +1,7 @@
 ## What and why
 <!-- 2–4 sentences: the behaviour change and the reason. -->
 
-**Tracker:** T-…  **Decisions:** D-…  **Phase:** …
+**Tracker:** …  **Decisions:** D-…  **Phase:** …
 
 ## Changes
 <!-- Bullets per area. -->

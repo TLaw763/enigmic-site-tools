@@ -1,8 +1,8 @@
-# T-NNN: <title>
+# <ID>: <title>
 
 > Where this task stands now, for a session that knows nothing about it. Rewrite it; don't append. Under 8 KB.
 
-**Updated:** YYYY-MM-DD · **Branch:** `<type>/T-NNN-short-name` · **PR:** _none yet_
+**Updated:** YYYY-MM-DD · **Branch:** `<type>/<ID>-short-name` · **PR:** _none yet_
 
 ## Outcome
 One or two sentences: what's true when this is done.

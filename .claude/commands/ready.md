@@ -3,7 +3,7 @@ description: Take the current work through build, test, self-review and a ready-
 ---
 Take the current slice to a ready-for-review PR, following `docs/process/git-workflow.md`:
 
-1. Make sure you're on a `<type>/T-NNN-…` branch, not `main`.
+1. Make sure you're on a `<type>/<ID>-…` branch, not `main`.
 2. Build, typecheck, lint and run the tests (commands in `context/environment.md`); run `bash scripts/check-context.sh`. Fix failures. Don't continue while anything is red.
 3. If behaviour changed that needs an environment you don't have (a running service, a device, a test account), ask the owner whether it's available, or list it under "Not covered".
 4. Review `git diff main...HEAD` as a reviewer would (Claude Code: `/code-review`) and fix findings.

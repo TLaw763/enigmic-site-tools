@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Archives a finished task. Nothing is deleted:
-#   - moves its note (docs/tasks/T-NNN*.md) and plan (docs/phases/T-NNN*.md) to docs/archive/
+#   - moves its note (docs/tasks/<ID>*.md) and plan (docs/phases/<ID>*.md) to docs/archive/
 #   - fixes the links to and from those files in every Markdown file
 #   - moves its row in docs/tracker.md to Done with its links and notes, and clears the pin
 #     if it was pinned
 #
-# Usage: bash scripts/archive.sh T-NNN <PR, SHA or ->     for example: archive.sh T-012 "#34"
+# Usage: bash scripts/archive.sh <ID> <PR, SHA or ->     for example: archive.sh APP-IMP-02 "#34"
 #        --date YYYY-MM-DD   the day it was finished (default: today)
 #
 # A note that says which proof the task needs ("Proof needed: tested") is archived only once it
@@ -29,19 +29,31 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-[[ "$id" =~ ^T-[0-9]+$ ]] && [ -n "$ref" ] || usage
+new='[A-Z][A-Z0-9]+-[A-Z]+-[0-9][0-9]+[a-z]?([.][0-9]+[a-z]?)?'
+[[ "$id" =~ ^($new|T-[0-9]+)$ ]] && [ -n "$ref" ] || usage
 [[ "$date" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || usage
 cd "$(dirname "$0")/.."
 tracker=docs/tracker.md
 [ -f "$tracker" ] || die "no $tracker"
 
+# One spelling per ID: T-5 and T-005 are the same task.
+canon() { case "$1" in T-*) printf 'T-%03d\n' "$((10#${1#T-}))" ;; *) echo "$1" ;; esac; }
+# The old number of a renamed task, "| APP-IMP-02 (was T-012) |", leads to its ID.
+if [[ "$id" == T-* ]]; then
+  now="$(sed -nE "s/^[[:space:]]*[|][ *]*($new)[ *]*[(]was ([^)|]*[^)|0-9A-Za-z-])?T-0*$((10#${id#T-}))([^0-9][^)|]*)?[)].*/\1/p" "$tracker" | head -n 1)"
+  [ -z "$now" ] || id=$now
+fi
+id="$(canon "$id")"
+# Its note, plan or pin may still have an old number.
+olds=" $(sed -nE "s/^[[:space:]]*[|][ *]*${id//./[.]}[ *]*[(]was ([^)|]*)[)].*/\1/p" "$tracker" | head -n 1 | { grep -oE 'T-[0-9]+' || true; } | while IFS= read -r old; do canon "$old"; done | tr '\n' ' ')"
+
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 moves="$tmp/moves"; : > "$moves"   # old path <tab> new path
 links=""
-# By number, so T-5 finds T-005.md too.
-name='^T-([0-9]+)(-.*)?[.]md$'
-for f in docs/tasks/T-*.md docs/phases/T-*.md; do
-  [ -f "$f" ] && [[ "${f##*/}" =~ $name ]] && [ $((10#${BASH_REMATCH[1]})) -eq $((10#${id#T-})) ] || continue
+name="^($new|T-[0-9]+)(-.*)?[.]md\$"
+for f in docs/tasks/*.md docs/phases/*.md; do
+  [ -f "$f" ] && [[ "${f##*/}" =~ $name ]] || continue
+  this="$(canon "${BASH_REMATCH[1]}")"; [[ "$this" = "$id" || "$olds" == *" $this "* ]] || continue
   kind=note; case "$f" in docs/phases/*) kind=plan ;; esac
   to="docs/archive/${f##*/}"
   if cut -f2 "$moves" | grep -qxF "$to"; then to="${to%.md}-$kind.md"; fi
@@ -108,7 +120,7 @@ END {
 done < "$moves"
 
 # 1. The tracker: move the row to the end of the Done table.
-AR_ID="$id" AR_REF="$ref" AR_LINKS="$links" AR_DATE="$date" awk '
+AR_ID="$id" AR_OLDS="$olds" AR_REF="$ref" AR_LINKS="$links" AR_DATE="$date" awk '
 function trim(s) { gsub(/^[ \t\r]+|[ \t\r]+$/, "", s); return s }
 function split_row(line, cell,   n, i) {
   line = trim(line); gsub(/\\[|]/, ESC, line)
@@ -118,10 +130,14 @@ function split_row(line, cell,   n, i) {
   return n
 }
 function escape(s) { gsub(/[|]/, "\\|", s); return s }
-# The task number in an ID cell, which may be bold or a link.
-function task(s) { gsub(/[][*` ]/, "", s); sub(/\(.*/, "", s); return s ~ /^T-[0-9]+/ ? substr(s, 3) + 0 : "" }
+# The ID in an ID cell, which may be bold, a link or followed by "(was T-012)".
+function task(s) {
+  gsub(/[][*` ]/, "", s); sub(/\(.*/, "", s)
+  if (s ~ /^T-[0-9]+/) return sprintf("T-%03d", substr(s, 3))
+  return match(s, /^[A-Z][A-Z0-9]+-[A-Z]+-[0-9][0-9]+[a-z]?([.][0-9]+[a-z]?)?/) ? substr(s, 1, RLENGTH) : ""
+}
 
-BEGIN { ESC = sprintf("%c", 1); want = substr(ENVIRON["AR_ID"], 3) + 0; section = "active"; level = 0 }
+BEGIN { ESC = sprintf("%c", 1); want = ENVIRON["AR_ID"]; section = "active"; level = 0 }
 { line[NR] = $0 }
 /^[ \t]*```/ { fence = !fence; in_table = 0; prev = ""; next }
 fence { next }
@@ -133,8 +149,9 @@ comment { if (/-->/) comment = 0; next }
   else if (h ~ /^(inbox|ideas)/) { section = "ideas"; level = lv }
   else if (lv <= level || level == 0) { section = "active"; level = 0 }
 }
-/^[ \t]*[*][*]Pin:[*][*]/ && match($0, /T-[0-9]+/) {
-  if (substr($0, RSTART + 2, RLENGTH - 2) + 0 == want) line[NR] = "**Pin:** _none_"
+/^[ \t]*[*][*]Pin:[*][*]/ {
+  s = $0; sub(/^[ \t]*[*][*]Pin:[*][*]/, "", s)
+  s = task(s); if (s != "" && (s == want || index(ENVIRON["AR_OLDS"], " " s " "))) line[NR] = "**Pin:** _none_"
 }
 !/^[ \t]*[|]/ { in_table = 0; prev = ""; next }
 !in_table && prev != "" && /^[-:| \t\r]+$/ && /-/ {
@@ -162,8 +179,10 @@ comment { if (/-->/) comment = 0; next }
     if (linkcol) oldlink = c[linkcol]
     if (notecol) oldnote = c[notecol]
   }
+  if (section == "active" && index(task(c[idcol]), want ".") == 1) steps = steps " " task(c[idcol])
 }
 END {
+  if (steps != "") { print "archive: " ENVIRON["AR_ID"] " still has open steps:" steps | "cat 1>&2"; exit 1 }
   if (row && already) { print "archive: " ENVIRON["AR_ID"] " is under both Active and Done in the tracker" | "cat 1>&2"; exit 1 }
   if (!row && !already) { print "archive: " ENVIRON["AR_ID"] " is not in the tracker" | "cat 1>&2"; exit 1 }
   if (row && !done_at) { print "archive: the tracker has no table under a Done heading" | "cat 1>&2"; exit 1 }
@@ -236,7 +255,7 @@ function fix_link(t,   path, tail, goal) {
   if (resolve(NEW, path) == goal) return t
   return relative(NEW, goal) (path ~ /\/$/ ? "/" : "") tail
 }
-# Paths written from the repo root in plain text, such as `docs/tasks/T-012.md`.
+# Paths written from the repo root in plain text, such as `docs/tasks/APP-IMP-02.md`.
 function fix_text(s,   old, out, at, before, after) {
   for (old in MOVED) {
     out = ""

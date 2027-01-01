@@ -1,10 +1,11 @@
-# Slice plan: T-NNN <title>
+# Slice plan: <ID> <title>
 
-> Save as `docs/phases/T-NNN-<name>.md`. Required for work bigger than about a day, or anything touching several components. The owner approves it before code starts. That approval covers its merges too (AGENTS.md §5); releases wait for the wrap-up.
+> Save as `docs/phases/<ID>-<name>.md`. Required for work bigger than about a day, or anything touching several components. The owner approves it before code starts. That approval covers its merges too (AGENTS.md §5); releases wait for the wrap-up.
 
-- **Tracker item / phase:** T-NNN · Phase N
+- **Tracker item / phase:** <ID> · Phase N
 - **Decisions it depends on:** D-… (all must be `Accepted`)
-- **Branch:** `<type>/T-NNN-short-name`
+- **Grill:** <YYYY-MM-DD and what the owner chose; or `not needed`, and why: one task, no new component or direction>
+- **Branch:** `<type>/<ID>-short-name`
 - **Mode:** A direct · B builder + reviewer · C specialists; for B and C, each agent's model and effort (`docs/process/orchestration.md`)
 
 ## Behaviour

@@ -13,6 +13,20 @@ What the assistant can verify alone, what needs the owner, and how results are r
 
 Write down, per layer, the exact command and what the assistant needs to run it (a Docker service, a test account, a `.env` the owner provides). Anything the assistant can't run on its own machine is layer 3 or 4: say so in the PR instead of skipping it quietly.
 
+## Proof levels
+
+How far a task has really got. Each level includes the ones before it. The task's note says which one it needs and which it has reached; `scripts/archive.sh` compares them.
+
+| In the note | Means |
+|---|---|
+| `built` | It exists and builds |
+| `tested` | Its own tests pass (layers 1 and 2) |
+| `integrated` | It works with the parts around it (layer 3) |
+| `real use` | It works where it's really used: the real device, data or service |
+| `accepted` | The owner has checked it and said yes |
+
+Use the lowest level that would catch a real failure. Admin and docs tasks need none.
+
 ## Test data
 
 - Tests use fixtures and throwaway databases, never real user or client data (R-002).

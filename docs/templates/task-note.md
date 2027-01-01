@@ -11,6 +11,8 @@ One or two sentences: what's true when this is done.
 1. <file, command or decision; concrete enough to start on straight away>
 
 ## Where it stands
+- **Proof needed:** <built, tested, integrated, real use or accepted; `none` for admin and docs>
+- **Proof reached:** <the same words, then the evidence: what ran, its result, date or link>
 - **Done and verified:** <what ran and its result>
 - **Done, not verified:** <what, and why>
 - **Not done:** <what's left>

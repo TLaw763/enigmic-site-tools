@@ -8,6 +8,9 @@
 # Usage: bash scripts/archive.sh T-NNN <PR, SHA or ->     for example: archive.sh T-012 "#34"
 #        --date YYYY-MM-DD   the day it was finished (default: today)
 #
+# A note that says which proof the task needs ("Proof needed: tested") is archived only once it
+# records that level with evidence, or the owner's waiver. Levels: docs/process/testing-and-verification.md.
+#
 # Before running it, put the lasting facts from the note in the decision register or
 # context/gotchas.md. It doesn't commit: check `git diff HEAD`, then commit.
 # If anything is wrong it stops before changing a file.
@@ -46,6 +49,63 @@ for f in docs/tasks/T-*.md docs/phases/T-*.md; do
   printf '%s\t%s\n' "$f" "$to" >> "$moves"
   links="$links$kind"$'\t'"${f#docs/}"$'\t'"archive/${to##*/}"$'\n'
 done
+
+# A note can say which proof the task needs. Without that line, or with "none", nothing is checked.
+while IFS=$'\t' read -r f to; do
+  case "$f" in docs/tasks/*) ;; *) continue ;; esac
+  rc=0
+  why="$(awk '
+# The number of the level a text starts with, or 0. LEN is the length of its name.
+function rank(s,   i) {
+  s = tolower(s)
+  for (i = 1; i <= N; i++) if (index(s, LEVEL[i]) == 1 && substr(s, length(LEVEL[i]) + 1, 1) !~ /[a-z0-9]/) { LEN = length(LEVEL[i]); return i }
+  return 0
+}
+# Whether the text names a level other than the one it starts with.
+function several(s, r,   i) {
+  s = " " tolower(s) " "
+  for (i = 1; i <= N; i++) if (i != r && s ~ ("[^a-z0-9]" LEVEL[i] "[^a-z0-9]")) return 1
+  return 0
+}
+# What is left without leading punctuation; an unfilled <placeholder> counts as nothing.
+function text(s) { gsub(/–|—/, " ", s); sub(/^[ \t:;,.()-]+/, "", s); return s ~ /^</ ? "" : s }
+BEGIN { N = split("built,tested,integrated,real use,accepted", LEVEL, ",") }
+/^[ \t]*```/ { fence = !fence; next }
+fence { next }
+comment { if (/-->/) comment = 0; next }
+/<!--/ && !/-->/ { comment = 1; next }
+{
+  s = $0; gsub(/[*_`\r]/, "", s); sub(/^[ \t>+-]+/, "", s); low = tolower(s)
+  if (low !~ /^proof (needed|reached|waived)[ \t]*:/) next
+  sub(/^[^:]*:[ \t]*/, "", s)
+  if (low ~ /^proof needed/) {
+    if (text(s) == "" && s !~ /^</ || tolower(s) ~ /^none([^a-z]|$)/) next
+    r = rank(s); if (!r) unknown = s; else if (several(s, r)) many = s; else if (r > need) need = r
+  } else if (low ~ /^proof reached/) {
+    r = rank(s); if (!r) next
+    if (text(substr(s, LEN + 1)) != "") { if (r > have) have = r } else if (r > bare) bare = r
+  } else if (sub(/^[Oo]wner[ \t]*,[ \t]*[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][ \t]*:[ \t"]*/, "", s)) {
+    # Only "owner, <date>: <reason>" waives; "owner has not been asked yet" does not.
+    if (text(s) ~ /[^ \t".]/) waived = 1
+  }
+}
+END {
+  if (waived) exit (unknown != "" || many != "" || need > have) ? 3 : 0
+  if (unknown != "") { print "\"" unknown "\" is not a level (built, tested, integrated, real use, accepted, or none)"; exit 4 }
+  if (many != "") { print "\"" many "\" names more than one level; write only the highest, it includes the ones before it"; exit 4 }
+  if (need <= have) exit 0
+  print "it needs \"" LEVEL[need] "\" and " (bare >= need ? "says so without evidence" : have ? "has reached \"" LEVEL[have] "\"" : "records no proof yet")
+  exit 4
+}' "$f")" || rc=$?
+  case $rc in
+    0) ;;
+    3) ref="$ref · proof waived by the owner"; echo "note:    proof waived by the owner, see $to" ;;
+    4) die "$id is not proven yet, $f: $why.
+  Do the check and record it there as:  - **Proof reached:** <level>: <what ran, the result, date>
+  Only if the owner decides to go without:  - **Proof waived:** owner, YYYY-MM-DD: <their reason>" ;;
+    *) die "cannot read the proof in $f" ;;
+  esac
+done < "$moves"
 
 # 1. The tracker: move the row to the end of the Done table.
 AR_ID="$id" AR_REF="$ref" AR_LINKS="$links" AR_DATE="$date" awk '

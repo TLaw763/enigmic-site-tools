@@ -16,7 +16,7 @@ Don't raise a decision for things a sensible engineer just picks: variable names
 ```
 Decision needed — D-012: Where user settings are stored
 
-Why now: T-014 (settings page) can't start without it, and moving settings later means migrating them.
+Why now: APP-SET-01 (settings page) can't start without it, and moving settings later means migrating them.
 
 Options:
   A. A settings table in the database
@@ -31,7 +31,7 @@ Options:
 Recommendation: B for Phase 1. It's cheaper to build and test and easy to change.
 Move to A once accounts exist and someone asks for settings on a second device (revisit trigger).
 
-If deferred: T-014 stays blocked; the hard-coded defaults remain.
+If deferred: APP-SET-01 stays blocked; the hard-coded defaults remain.
 ```
 
 Each option says **what it results in** for *this* project, its **cost to reverse**, and **what else it touches**: other decisions, phases, files, users. That's the part people skip, and it's the part the owner asked for.
@@ -44,13 +44,13 @@ As soon as the owner answers:
 2. If it's architectural or costly to reverse, write `docs/adrs/NNNN-*.md` from the template.
 3. Update every doc and tracker item the decision touches (unblock items, add new ones it creates).
 4. Mention the D-number in the task's note and in related commits and PRs.
-5. Tell the owner in one line: "Recorded as D-012 (Accepted). T-014 is unblocked."
+5. Tell the owner in one line: "Recorded as D-012 (Accepted). APP-SET-01 is unblocked."
 
 ## Pushing back
 
 When a request conflicts with an accepted decision, a phase gate, a non-goal or a working rule:
 
-> "That conflicts with **D-003** (2026-11-14: no personal data until Phase 2. You said: 'accounts when someone actually asks'). Accounts now means a privacy policy, password resets and backups before launch. I'd keep D-003 and log this as an idea (T-0NN). **Amend D-003, or keep it?**"
+> "That conflicts with **D-003** (2026-11-14: no personal data until Phase 2. You said: 'accounts when someone actually asks'). Accounts now means a privacy policy, password resets and backups before launch. I'd keep D-003 and log this as an idea (<ID>). **Amend D-003, or keep it?**"
 
 Rules:
 - Push back **once**, with the specific record, the consequence and a recommendation.

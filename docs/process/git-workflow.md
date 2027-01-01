@@ -5,7 +5,7 @@ How every change gets from an idea to `main`. Inside an agreed plan (AGENTS.md �
 ## Branches
 
 - `main` always builds and holds only reviewed work.
-- One branch per slice: `<type>/T-NNN-short-name`, for example `feat/T-012-csv-import` or `fix/T-019-login-redirect`.
+- One branch per slice: `<type>/<ID>-short-name`, for example `feat/APP-IMP-02-csv-import` or `fix/APP-AUTH-04-login-redirect`.
 - The number in the name claims the task: `scripts/next-task.sh` won't offer it to another session while the branch exists. Delete branches you no longer need.
 - Types: `feat`, `fix`, `refactor`, `docs`, `test`, `build`, `chore`, `spike`.
 - Spike branches are throwaway. Their *findings* go into docs, the register or gotchas through a docs commit; their code is rewritten properly in a real slice.
@@ -26,7 +26,7 @@ Parses the upload in core/import, validates each row and writes them
 in one transaction so a bad row leaves nothing half-imported. Fixture
 sample-bank.csv covers quoted fields and blank lines.
 
-T-012, D-005
+APP-IMP-02, D-005
 ```
 
 - Summary: imperative mood, 72 characters or fewer, describes the change, not the process.
@@ -49,7 +49,7 @@ T-012, D-005
 - **Anything else: only when the owner says "merge" for that specific PR.** "Looks good" isn't "merge"; if it's ambiguous, ask "merge #N?".
 - `gh pr merge N --squash --delete-branch -R owner/repo` (give the owner this exact line when CI is green; they may run it themselves), then `git switch main && git pull --ff-only`.
 - When the owner says a PR is merged, check `gh pr view N --json state` first. Pushing to a branch that was deleted on merge re-creates it.
-- Finish the task (AGENTS.md §2, "When a task is finished"): lasting facts to the register or gotchas, then `bash scripts/archive.sh T-NNN "#N"` on an up-to-date `main`.
+- Finish the task (AGENTS.md §2, "When a task is finished"): lasting facts to the register or gotchas, then `bash scripts/archive.sh <ID> "#N"` on an up-to-date `main`.
 - If `main` moved since the PR was opened: `git fetch && git rebase origin/main`, rebuild and retest, then `git push --force-with-lease` **on your own branch only**.
 - If merging deploys (a platform that deploys from `main`), merging *is* a production change: say so when asking.
 

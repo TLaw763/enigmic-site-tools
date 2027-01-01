@@ -2,9 +2,9 @@
 # Works out which task in docs/tracker.md to do next. The score is computed here
 # and never stored. Read-only.
 #
-# Usage: bash scripts/next-task.sh [options] [T-NNN]
+# Usage: bash scripts/next-task.sh [options] [ID]
 #   (nothing)       the next task, why it won, the runner-up, and what can't start
-#   T-NNN           whether that task can start, or be resumed on the branch that claimed it
+#   ID              whether that task can start, or be resumed on the branch that claimed it
 #                   (exit 3 if it can't, 1 if there's no such task)
 #   --brief         the next task and the runner-up only
 #   --tsv           one tab-separated line per open task, best first, with a header line
@@ -18,7 +18,12 @@
 #   score = priority (P0 40, P1 30, P2 20, P3 10) + urgency (now 15, soon 5)
 #           + 2 for each open task it unblocks (at most 6)
 # A due date within 3 days (or past) counts as "now", within 14 days as "soon".
-# Ties: unblocks most, then earliest due date, then lowest T-number.
+# Ties: unblocks most, then earliest due date, then the one listed first in the tracker: the
+# rows are in the order the owner agreed (docs/process/grill.md).
+# A task with open steps (APP-PAY-05 while APP-PAY-05.1 is open) waits for them.
+#
+# IDs look like APP-PAY-05, APP-PAY-05.3 or APP-PAY-05.3d (docs/process/naming.md). The older
+# T-012 still works, also as the old number of a renamed task: "APP-PAY-05 (was T-012)".
 # The task of the branch you're on comes first, then the pinned one.
 set -u
 
@@ -32,8 +37,10 @@ while [ $# -gt 0 ]; do
       case "$1" in --root) root=$2 ;; --today) today=$2 ;; *) machine=$2 ;; esac
       shift ;;
     -h|--help) usage; exit 0 ;;
-    T-[0-9]*) want=$1; mode=one ;;
-    *) echo "next-task: unknown option $1" >&2; usage >&2; exit 2 ;;
+    *)
+      id='^([A-Za-z][A-Za-z0-9]+-[A-Za-z]+-[0-9][0-9]+[A-Za-z]?([.][0-9]+[A-Za-z]?)?|[Tt]-[0-9]+)$'
+      [[ "$1" =~ $id ]] || { echo "next-task: unknown option $1" >&2; usage >&2; exit 2; }
+      want=$1; mode=one ;;
   esac
   shift
 done
@@ -125,22 +132,52 @@ function find_date(s) {
   return daynum(s) ? s : ""
 }
 
-# The task number in a branch name such as feat/T-012-csv-import, or "".
-function branch_task(b) {
-  if (!match(b, /(^|\/)[Tt]-[0-9]+/)) return ""
-  b = substr(b, RSTART, RLENGTH); sub(/^.*-/, "", b)
-  return b + 0
+# The first task or decision ID in the text, or "". AT and LEN say where it is.
+function find_id(s,   off, prev, id, after) {
+  off = 0; prev = ""
+  while (match(s, IDS)) {
+    id = substr(s, RSTART, RLENGTH); after = substr(s, RSTART + RLENGTH, 1)
+    if (RSTART > 1) prev = substr(s, RSTART - 1, 1)
+    AT = off + RSTART; LEN = RLENGTH
+    if (prev !~ /[A-Za-z0-9-]/ && after !~ /[A-Za-z0-9]/) return id
+    off += RSTART + RLENGTH - 1; prev = substr(id, RLENGTH, 1); s = substr(s, RSTART + RLENGTH)
+  }
+  AT = LEN = 0
+  return ""
+}
+# One spelling per ID: T-5 and T-005 are the same task, and so are app-pay-05 and APP-PAY-05.
+function canon(id) {
+  if (id ~ /^[TtDd]-[0-9]+$/) return toupper(substr(id, 1, 1)) "-" (substr(id, 3) + 0)
+  match(id, /^[^-]*-[^-]*-/)
+  return toupper(substr(id, 1, RLENGTH)) tolower(substr(id, RLENGTH + 1))
+}
+# The task a key stands for: an old number leads to the renamed task.
+function task(key) { return (key in OPEN || key in DONE || !(key in ALIAS)) ? key : ALIAS[key] }
+# The task in a branch name such as feat/APP-IMP-02-csv-import, or "".
+function branch_task(b,   id, n, k, part) {
+  n = split(b, part, "/")
+  for (k = n; k >= 1; k--) {
+    b = part[k]
+    # Small letters count too: feat/t-012-x, feat/app-imp-02-x.
+    if (match(b, /^([a-z][a-z0-9]+-[a-z]+-[0-9]|t-[0-9])/)) b = toupper(substr(b, 1, RLENGTH)) substr(b, RLENGTH + 1)
+    id = find_id(b)
+    if (id != "" && AT == 1 && id !~ /^D-/) return canon(id)
+  }
+  return ""
 }
 
 function problem(s) { PROBLEM[++nproblem] = s }
 function warn(s) { WARN[++nwarn] = s }
+# Only worth saying when the tracker is checked, not in every briefing.
+function hint(s) { if (MODE == "check") warn(s) }
 function cannot(i, state, why) {
   if (STATE[i] == "ready") STATE[i] = state
+  REASONS[i]++
   WHY[i] = WHY[i] (WHY[i] == "" ? "" : "; ") why
 }
 
 # Reads the Needs cell. pass 1 counts what each task unblocks; pass 2 applies it.
-function read_needs(i, pass,   n, k, part, p, low, rest, id, num, before, found, d, seen) {
+function read_needs(i, pass,   n, k, part, p, low, rest, id, num, found, d, seen) {
   n = split(NEEDS[i], part, /[,;]/)
   for (k = 1; k <= n; k++) {
     p = value(part[k]); low = tolower(p)
@@ -155,17 +192,16 @@ function read_needs(i, pass,   n, k, part, p, low, rest, id, num, before, found,
       continue
     }
     rest = p; found = 0
-    while (match(rest, /[TD]-[0-9]+/)) {
-      id = substr(rest, RSTART, RLENGTH); before = RSTART > 1 ? substr(rest, RSTART - 1, 1) : ""
-      rest = substr(rest, RSTART + RLENGTH)
-      if (before ~ /[A-Za-z0-9]/) continue
-      found = 1; num = substr(id, 3) + 0
-      if (id in seen) continue
-      seen[id] = 1
-      if (id ~ /^T/) {
-        if (pass == 1) UNBLOCKS[num]++
+    while ((id = find_id(rest)) != "") {
+      rest = substr(rest, AT + LEN)
+      found = 1; num = canon(id)
+      if (id !~ /^D-/) num = task(num)
+      if (num in seen) continue
+      seen[num] = 1
+      if (id !~ /^D-/) {
+        if (pass == 1) { UNBLOCKS[num]++; COUNTED[i, num] = 1 }
         else if (!(num in OPEN) && !(num in DONE)) cannot(i, "blocked", "needs " id ", which is not in the tracker")
-        else if (num in OPEN) cannot(i, "blocked", "needs " id)
+        else if (num in OPEN) { cannot(i, "blocked", "needs " (num == canon(id) ? id : num)); WAITS[i] = num }
       } else if (pass == 2 && DECISION[num] !~ /^(accepted|amended)/)
         cannot(i, "blocked", "needs " id " (" (DECISION[num] == "" ? "not in the register" : DECISION[num]) ")")
     }
@@ -179,7 +215,7 @@ function better(a, b) {
   if (SCORE[a] != SCORE[b]) return SCORE[a] > SCORE[b]
   if (FREES[a] != FREES[b]) return FREES[a] > FREES[b]
   if (DUEKEY[a] != DUEKEY[b]) return DUEKEY[a] < DUEKEY[b]
-  return NUM[a] < NUM[b]
+  return a < b
 }
 function won_by(a, b) {
   if (MINE[a] != MINE[b]) return "you are on its branch"
@@ -187,11 +223,21 @@ function won_by(a, b) {
   if (SCORE[a] != SCORE[b]) return "score " SCORE[a] " against " SCORE[b]
   if (FREES[a] != FREES[b]) return "same score, but it unblocks more (" FREES[a] " against " FREES[b] ")"
   if (DUEKEY[a] != DUEKEY[b]) return "same score, but it is due first (" DUE[a] ")"
-  return "same score, so the lowest task number"
+  return "same score, so the one listed first"
 }
-function note(i,   f, x, r) {
-  f = "docs/tasks/" ID[i] ".md"; r = (getline x < f); close(f)
-  return r >= 0 ? f : "-"
+function jumped(a, b,   s) {
+  s = URGENCY[a] != "whenever" && URGENCY[a] != URGENCY[b] ? "it is urgent (" URGENCY[a] (DUE[a] == "" ? "" : ", due " DUE[a]) ")" : ""
+  if (FREES[a] > FREES[b]) s = s (s == "" ? "" : ", and ") "it unblocks " FREES[a]
+  return s
+}
+# The note of the task, which may still have its old number.
+function note(i,   f, x, r, n, k, name) {
+  n = split(ID[i] WAS[i], name, " ")
+  for (k = 1; k <= n; k++) {
+    f = "docs/tasks/" name[k] ".md"; r = (getline x < f); close(f)
+    if (r >= 0) return f
+  }
+  return "-"
 }
 function label(i) { return ID[i] " " TITLE[i] (WHO[i] == "both" ? " [needs you too]" : "") }
 function dash(s) { return s == "" ? "-" : s }
@@ -200,15 +246,14 @@ BEGIN {
   ESC = sprintf("%c", 1); NONE = "none yet (template: docs/templates/task-note.md)"
   NSTATUS = split("todo,in progress,blocked,review,owner-test,done", STATUS, ",")
   MODE = ENVIRON["NT_MODE"]; TODAY = ENVIRON["NT_TODAY"]; CURRENT = ENVIRON["NT_CURRENT"]
+  IDS = "([A-Z][A-Z0-9]+-[A-Z]+-[0-9][0-9]+[a-z]?([.][0-9]+[a-z]?)?|[TD]-[0-9]+)"
   MACHINE = tolower(ENVIRON["NT_MACHINE"]); IN_GIT = ENVIRON["NT_GIT"] + 0
   if (!daynum(TODAY)) { print "next-task: not a date: " TODAY; bad = 1; exit 2 }
   nb = split(ENVIRON["NT_BRANCHES"], b, "\n")
   for (i = 1; i <= nb; i++) {
     HAS_BRANCH[b[i]] = 1
-    num = branch_task(b[i])
-    if (num != "" && b[i] != CURRENT && !(num in CLAIM)) CLAIM[num] = b[i]
+    BRANCHES[i] = b[i]
   }
-  mynum = branch_task(CURRENT)
 }
 
 FNR == 1 { section = "active"; level = 0; in_table = 0; prev = ""; comment = 0; fence = 0 }
@@ -225,12 +270,18 @@ comment { if (/-->/) comment = 0; next }
 }
 
 file == "tracker" && /^[ \t]*[*][*]Pin:[*][*]/ {
-  s = $0; sub(/^[ \t]*[*][*]Pin:[*][*]/, "", s); s = value(s)
-  if (match(s, /T-[0-9]+/)) {
-    PIN = substr(s, RSTART + 2, RLENGTH - 2) + 0; PIN_ID = substr(s, RSTART, RLENGTH)
-    if (substr(s, RSTART + RLENGTH) ~ /T-[0-9]/) warn("more than one task is pinned; only " PIN_ID " counts")
-  } else if (s != "") warn("the pin line has no task number: " s)
+  s = $0; sub(/^[ \t]*[*][*]Pin:[*][*]/, "", s); s = value(s); sub(/[ (]+was .*/, "", s)
+  if ((PIN_ID = find_id(s)) != "") {
+    PIN = canon(PIN_ID)
+    while ((s = substr(s, AT + LEN)) != "" && (id = find_id(s)) ~ /^D-/) { }
+    if (s != "" && id != "") warn("more than one task is pinned; only " PIN_ID " counts")
+  } else if (s != "") warn("the pin line has no task ID: " s)
 }
+file == "tracker" && /^[ \t]*[*][*]Project code:[*][*]/ {
+  s = $0; sub(/^[ \t]*[*][*]Project code:[*][*]/, "", s); s = value(s)
+  if (match(s, /^[A-Z][A-Z0-9]+/)) PCODE = substr(s, 1, RLENGTH)
+}
+file == "tracker" && /^[ \t]*[*][*]Ranking agreed:[*][*]/ { has_agreed = 1; agreed = find_date($0) }
 
 !/^[ \t]*[|]/ { in_table = 0; prev = ""; next }
 !in_table && prev != "" && /^[-:| \t\r]+$/ && /-/ {
@@ -248,13 +299,20 @@ file == "tracker" && /^[ \t]*[*][*]Pin:[*][*]/ {
 }
 file == "register" {
   if (id ~ /^D-[0-9]+/) {
-    match(id, /[0-9]+/); num = substr(id, RSTART, RLENGTH) + 0   # before value(), which calls match() too
+    match(id, /[0-9]+/); num = "D-" (substr(id, RSTART, RLENGTH) + 0)   # before value(), which calls match() too
     DECISION[num] = tolower(value(col(c, "status")))
   }
   next
 }
-file == "tracker" && section != "ideas" && id ~ /^T-[0-9]+/ {
-  match(id, /^T-[0-9]+/); id = substr(id, 1, RLENGTH); num = substr(id, 3) + 0
+file == "tracker" && ("code" in head) && !("id" in head) {
+  s = value(c[head["code"]]); if (s != "") { AREA[s] = 1; nareas++ }
+  next
+}
+file == "tracker" && section != "ideas" && (s = find_id(id)) != "" && AT == 1 && s !~ /^D-/ {
+  was = substr(id, LEN + 1); id = s; num = canon(id)
+  # "APP-PAY-05 (was T-012)": old branches, notes and links still find the task.
+  olds = ""
+  if (was ~ /^[ (]*was /) while ((s = find_id(was)) != "") { was = substr(was, AT + LEN); ALIAS[canon(s)] = num; olds = olds " " s }
   raw = value(col(c, "status")); st = known_status(col(c, "status"))
   if (section == "done" || st == "done") {
     if (section != "done") problem(id " is done but still under Active: run scripts/archive.sh " id)
@@ -262,7 +320,7 @@ file == "tracker" && section != "ideas" && id ~ /^T-[0-9]+/ {
   }
   if (num in OPEN) { warn(id " is in the tracker twice; only the first row counts"); next }
   nt++; OPEN[num] = nt
-  ID[nt] = id; NUM[nt] = num; TITLE[nt] = plain(col(c, "item,task,title")); STATUSTEXT[nt] = raw
+  ID[nt] = id; WAS[nt] = olds; NUM[nt] = num; TITLE[nt] = plain(col(c, "item,task,title")); STATUSTEXT[nt] = raw
   STAT[nt] = st; NEEDS[nt] = col(c, "needs,depends on"); BRANCH[nt] = value(col(c, "branch,claimed by"))
   if (st == "") problem(id " has an unknown status: " raw)
 
@@ -279,11 +337,43 @@ file == "tracker" && section != "ideas" && id ~ /^T-[0-9]+/ {
 
   s = value(col(c, "due,due date")); DUE[nt] = find_date(s)
   if (s != "" && DUE[nt] == "") warn(id " has a due date that is not YYYY-MM-DD (" s "); ignored")
+  next
+}
+# A mistyped ID must not make a task disappear in silence.
+file == "tracker" && section == "active" && ("id" in head) && ("status" in head) && id ~ /[A-Za-z0-9]/ {
+  warn("a row is skipped, because its ID is not one like APP-PAY-05 or T-012: " id)
 }
 
 END {
   if (bad) exit 2
+  for (i = 1; i <= nb; i++) {
+    num = branch_task(BRANCHES[i])
+    if (num != "" && BRANCHES[i] != CURRENT && !(task(num) in CLAIM)) CLAIM[task(num)] = BRANCHES[i]
+  }
+  mynum = branch_task(CURRENT); if (mynum != "") mynum = task(mynum)
+  if (PIN_ID != "") PIN = task(PIN)
+
   for (i = 1; i <= nt; i++) read_needs(i, 1)
+  # Steps: APP-PAY-05.1 and APP-PAY-05.3d belong to APP-PAY-05.
+  for (i = 1; i <= nt; i++) {
+    parent = NUM[i]
+    if (!sub(/[.].*$/, "", parent)) continue
+    if (parent in DONE) problem(parent " is done, but its step " ID[i] " is still open")
+    else if (parent in OPEN) {
+      k = OPEN[parent]; STEPS[k] = STEPS[k] (STEPS[k] == "" ? "" : ", ") ID[i]; NSTEPS[k]++; STEP[k] = NUM[i]
+      if (!((k, NUM[i]) in COUNTED)) UNBLOCKS[NUM[i]]++
+    }
+  }
+  for (i = 1; i <= nt; i++) {
+    if (length(TITLE[i]) > 80) long = long (long == "" ? "" : ", ") ID[i]
+    if (ID[i] ~ /^T-/) { old++; continue }
+    split(ID[i], part, "-")
+    if (PCODE != "" && part[1] != PCODE) warn(ID[i] " does not start with the project code, " PCODE)
+    if (nareas && !(part[2] in AREA)) warn(ID[i] " has an area that is not under Areas: " part[2])
+  }
+  if (long != "") hint("titles over 80 characters, move the detail to Notes: " long)
+  if (has_agreed && agreed == "" && nt > 1) hint("the owner has not agreed the ranking yet (docs/process/grill.md)")
+  if (old && nareas) hint(old " open task(s) still have a T-number; the update-project skill renames them")
 
   for (i = 1; i <= nt; i++) {
     num = NUM[i]; STATE[i] = "ready"; WHY[i] = ""
@@ -292,6 +382,10 @@ END {
 
     if (STAT[i] == "") cannot(i, "unknown-status", "unknown status: " STATUSTEXT[i])
     read_needs(i, 2)
+    if (STEPS[i] != "" && !MINE[i]) {
+      cannot(i, "blocked", "has open steps: " STEPS[i])
+      if (NSTEPS[i] == 1) { if (WAITS[i] == STEP[i]) REASONS[i]--; WAITS[i] = STEP[i] }
+    }
     if (STAT[i] == "blocked") {
       if (STATE[i] == "ready" && value(NEEDS[i]) != "")
         warn(ID[i] " is marked blocked, but everything under Needs is met: set it to todo")
@@ -323,6 +417,10 @@ END {
     if (MINE[i]) SUM[i] = SUM[i] "; you are on its branch"
   }
 
+  # A task may need several others. Only when one is all that is left does finishing it free the task.
+  for (i = 1; i <= nt; i++) if (REASONS[i] == 1 && WAITS[i] != "") FREESNOW[WAITS[i]]++
+  for (i = 1; i <= nt; i++) if (FREES[i]) SUM[i] = SUM[i] "; frees " (FREESNOW[NUM[i]] + 0) " right away"
+
   if (PIN_ID != "") {
     if (PIN in DONE) warn("the pinned task " PIN_ID " is done: set the pin to _none_")
     else if (!(PIN in OPEN)) warn("the pinned task " PIN_ID " is not in the tracker")
@@ -342,17 +440,17 @@ END {
   }
 
   if (MODE == "tsv") {
-    print("rank\tid\tstate\tscore\tpriority\turgency\tdue\tunblocks\twho\tpinned\tstatus\tbranch\ttitle\treason\tnote")
+    print("rank\tid\tstate\tscore\tpriority\turgency\tdue\tunblocks\twho\tpinned\tstatus\tbranch\ttitle\treason\tnote\tfrees_now")
     for (k = 1; k <= nr + no; k++) {
       i = k <= nr ? order[k] : rest_[k - nr]
-      print((k <= nr ? k : "-") "\t" ID[i] "\t" STATE[i] "\t" SCORE[i] "\t" PRI[i] "\t" URGENCY[i] "\t" dash(DUE[i]) "\t" FREES[i] "\t" WHO[i] "\t" (PINNED[i] ? "yes" : "no") "\t" dash(STAT[i]) "\t" dash(BRANCH[i]) "\t" dash(TITLE[i]) "\t" (k <= nr ? SUM[i] : WHY[i]) "\t" note(i))
+      print((k <= nr ? k : "-") "\t" ID[i] "\t" STATE[i] "\t" SCORE[i] "\t" PRI[i] "\t" URGENCY[i] "\t" dash(DUE[i]) "\t" FREES[i] "\t" WHO[i] "\t" (PINNED[i] ? "yes" : "no") "\t" dash(STAT[i]) "\t" dash(BRANCH[i]) "\t" dash(TITLE[i]) "\t" (k <= nr ? SUM[i] : WHY[i]) "\t" note(i) "\t" (FREESNOW[NUM[i]] + 0))
     }
     for (i = 1; i <= nwarn; i++) print "warn: " WARN[i] | "cat 1>&2"
     exit 0
   }
 
   if (MODE == "one") {
-    num = substr(ENVIRON["NT_WANT"], 3) + 0
+    num = task(canon(ENVIRON["NT_WANT"]))
     if (!(num in OPEN)) {
       print(ENVIRON["NT_WANT"] ((num in DONE) ? " is done." : " is not in docs/tracker.md."))
       exit 1
@@ -373,6 +471,11 @@ END {
     print("  score: " SUM[i])
     if (nr > 1) print("  ahead of " ID[order[2]] " because: " won_by(i, order[2]))
     else print("  the only task that can start")
+    # A lower priority can win on urgency or on what it unblocks. Say so.
+    if (!MINE[i] && !PINNED[i]) {
+      x = i; for (k = 2; k <= nr; k++) if (PRI[order[k]] < PRI[x]) x = order[k]
+      if (x != i) print("  jumps the agreed order: it is " PRI[i] ", and " ID[x] " is " PRI[x] ". Why: " jumped(i, x))
+    }
     print("  note: " (note(i) == "-" ? NONE : note(i)))
     if (nr > 1) print("Runner-up: " label(order[2]) ", " SUM[order[2]])
   }

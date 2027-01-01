@@ -20,14 +20,14 @@ for f in "${required[@]}"; do
 done
 
 # Unique IDs: an ID in the first table column, e.g. "| D-001 |"
+# or, for a renamed task, "| APP-PAY-05 (was T-012) |".
 check_unique() {
-  local file=$1 prefix=$2
-  local dups
-  dups=$(grep -oE "^\| *${prefix}-[0-9]+ *\|" "$file" 2>/dev/null | tr -d '| ' | sort | uniq -d)
-  if [ -n "$dups" ]; then err "duplicate ${prefix} ids in $file: $(echo $dups)"; else ok "${prefix} ids unique in $file"; fi
+  local file=$1 pattern=$2 dups
+  dups=$(sed -nE "s/^[|] *($pattern) *([(][^|]*)?[|].*/\1/p" "$file" 2>/dev/null | sort | uniq -d)
+  if [ -n "$dups" ]; then err "duplicate ids in $file: $(echo $dups)"; else ok "ids unique in $file"; fi
 }
-check_unique docs/decision-register.md D
-check_unique docs/tracker.md T
+check_unique docs/decision-register.md 'D-[0-9]+'
+check_unique docs/tracker.md '[A-Z][A-Z0-9]+-[A-Z]+-[0-9][0-9]+[a-z]?([.][0-9]+[a-z]?)?|T-[0-9]+'
 dups=$(grep -oE '^### R-[0-9]+' context/working-rules.md 2>/dev/null | sort | uniq -d)
 [ -n "$dups" ] && err "duplicate rule ids: $dups" || ok "R ids unique"
 
@@ -52,6 +52,12 @@ for f in context/SESSION-HANDOFF.md docs/tasks/*.md; do
   [ -f "$f" ] || continue
   size=$(wc -c < "$f" | tr -d ' ')
   if [ "$size" -gt $max ]; then err "$f is $size bytes (limit $max): keep what the next session needs; move lasting facts to the register or gotchas, and history to docs/archive/"; else ok "$f is $size bytes"; fi
+done
+
+# A large plan starts with the grill: the plan says when it was, or why it isn't needed.
+for f in docs/phases/*.md; do
+  [ -f "$f" ] && grep -qE '^- [*][*]Grill:[*][*] *(<.*)?$' "$f" || continue
+  err "$f: its Grill line isn't filled in (docs/process/grill.md)"
 done
 
 # No obvious secrets in tracked text files.

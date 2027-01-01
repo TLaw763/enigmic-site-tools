@@ -58,7 +58,7 @@ Model names as of 2027-01-01. The tiers are the rule; the names go out of date. 
 A brief holds only what the agent needs:
 
 ```
-Task: T-NNN <title> (builder | reviewer | specialist)
+Task: <ID> <title> (builder | reviewer | specialist)
 Outcome: <what is true when it's done>
 Acceptance criteria: <testable list>
 Read: <files and docs, no more>
@@ -67,7 +67,7 @@ Verification: <exact commands and checks>
 Report back: what changed, results quoted, what isn't verified, open questions. No transcript.
 ```
 
-Start the agent's name with the task and role (`T-012 builder`, `T-012 reviewer`), so the owner can find its usage later.
+Start the agent's name with the task and role (`APP-IMP-02 builder`, `APP-IMP-02 reviewer`), so the owner can find its usage later.
 
 Save your own context:
 - Don't redo a delegate's investigation, implementation or review, and don't routinely read its whole transcript.

@@ -23,6 +23,7 @@ This file is the canonical instruction set. `CLAUDE.md` imports it. If any other
 | Lessons on how to work on this project (observed, with evidence) | `context/lessons.md` | |
 | Decisions: options, choice, why, consequences | `docs/decision-register.md` (+ `docs/adrs/` for big ones) | handoff, commit messages only |
 | Work items and their status | `docs/tracker.md` | handoff only |
+| Bugs, gaps and issues noticed during a plan or by delegates, not reviewed yet | `docs/findings.md` | the tracker, before the owner's review |
 | What the project is / is not | `docs/product-scope.md` | |
 | How it's built | `docs/architecture.md` | |
 | Phases and exit gates | `docs/roadmap.md`, `docs/phases/` | |
@@ -37,6 +38,7 @@ A session works on **one task, to one outcome**. Building it, testing it, fixing
 
 - **A quick side question:** answer it, then go back to the task.
 - **A new topic** (another bug, feature or idea): don't start it. Log it in `docs/tracker.md` with an ID in the right area, a priority and your suggested urgency (the owner can overrule both), at the bottom of its priority, and write a short `docs/tasks/<ID>.md` if there's context worth keeping. Put both on `main` (a pushed `docs:` commit), or the new session can't see them and another one may take the same ID; if you can't, put the whole topic in the prompt instead. Then ask: "Open a new session for this?" On yes, open it if your tool can (T3 Code can); otherwise print a prompt to paste, starting with `pick up <ID>`. If the owner says "stay here", do it here.
+- **Something you notice while building an agreed plan or running delegates** (a bug, a gap, an issue outside the task): don't fix it, and don't ask about each one. Log it in `docs/findings.md`; the owner reviews them together at the end (`docs/process/orchestration.md` §4).
 - **A big new idea** (a new product, component or direction; not a bug or a small feature): check it first, before a plan or detailed questions. Say in a few lines what it's really for, whether something already does it, the simplest way to get it, what it costs to keep running, and whether you'd do it. Ask two questions at most. "Don't build this" is a normal answer. Then the owner decides. If it goes ahead, log it as above with the answers, so nobody asks again.
 - **A new project or a large plan** (several tasks, a new component or direction): grill the owner before writing the plan, and agree the ranking. This is required (`docs/process/grill.md`, `/grill`).
 - **The task is finished:** wrap up and stop. Don't offer to start the next task in this session. The exception is an agreed plan (§5): the whole plan is the outcome, so finish the task's bookkeeping and start the plan's next task.
@@ -52,20 +54,21 @@ A session works on **one task, to one outcome**. Building it, testing it, fixing
    - **Next task:** its ID and title, why it won (and if it jumped the agreed order, why), where it stands and the first step.
    - **Runner-up:** one line.
    - **In flight:** branches or PRs open, and their state, including tasks claimed by another branch (unfinished work the owner may want to resume).
-   - **Needs you:** decisions, reviews, manual checks, merges, dated items.
+   - **Needs you:** decisions, reviews, findings to review, manual checks, merges, dated items.
 6. Then wait for the owner's go, unless they named the task themselves, it belongs to an agreed plan (§5), or its note says the step was already approved.
 
 ### "What's next?" (`/whats-next`)
 Run `bash scripts/next-task.sh` and give its top 3, with why each ranks where it does and what it unblocks. List what can't start separately, with the reason. If the order looks wrong, say what you'd change (priority, urgency, due date, "Needs" or the row's place) and why. Only the owner changes the ranking (`docs/process/grill.md`, "Changing it later"). "Do APP-IMP-02 next" from the owner sets the one **Pin** in the tracker.
 
 ### "What needs my attention?" (`/attention`)
-List only items waiting on the owner: open decisions (with your recommendation), PRs ready for review or merge, manual checks to run, questions you're blocked on, and anything on a deadline. Sort by what blocks the most work. If nothing is waiting, say so in one line.
+List only items waiting on the owner: open decisions (with your recommendation), PRs ready for review or merge, findings to review (`docs/findings.md`), manual checks to run, questions you're blocked on, and anything on a deadline. Sort by what blocks the most work. If nothing is waiting, say so in one line.
 
 ### End of session ("wrap up", "that's it for today", `/wrap-up`)
 1. **The task isn't finished:** rewrite its note, `docs/tasks/<ID>.md` (from `docs/templates/task-note.md`): where it stands, the concrete next step (file, command, decision), what's verified and what isn't, and the owner's decisions in their words. It replaces the old text; it isn't a log. **The task is finished:** do "When a task is finished" below.
 2. Update `docs/tracker.md` (statuses, dates, PR links, new topics), `docs/decision-register.md` (anything decided), `PROJECT_STATUS.md` (if the state changed; copy its "Next up" from `bash scripts/next-task.sh`) and `context/gotchas.md` (anything learned the hard way). Update `context/SESSION-HANDOFF.md` only if something changed that every session must know, whatever its task. Commit `context/lessons.md` if it changed (the improver may have updated it after an earlier session); if the improver isn't on, add a lesson there yourself when the owner corrected how you worked on this project.
-3. Run `bash scripts/check-context.sh`. Commit with message `handoff: <one-line summary>` and push. Handoff and docs-only commits may go straight to `main` (see §6). Code never does.
-4. Tell the owner, in three lines or fewer, what you recorded and what the next session will start with. Then stop.
+3. If `docs/findings.md` has findings to review and this ends a delegated run or a plan's milestone, offer the review (`docs/process/grill.md`). Later is fine: they stay in the file.
+4. Run `bash scripts/check-context.sh`. Commit with message `handoff: <one-line summary>` and push. Handoff and docs-only commits may go straight to `main` (see §6). Code never does.
+5. Tell the owner, in three lines or fewer, what you recorded and what the next session will start with. Then stop.
 
 If the owner just stops without wrapping up, update the task's note at the next natural pause anyway. A session that ends without one loses its context.
 
@@ -124,11 +127,11 @@ Examples: `docs/process/communication-style.md`.
 ## 5. Working rules (defaults; the owner's rules in `context/working-rules.md` override)
 
 - **Small slices.** One coherent change per branch and PR. Plan anything bigger than about a day with `docs/templates/slice-plan.md`, after the grill if it's a large one, and get the owner's OK on the plan first.
-- **An agreed plan runs without approvals.** Once the owner has agreed a plan and its decisions are `Accepted`, that is the go for the whole plan: build, test, open PRs, fix review findings, merge when CI is green, and start its next task. Record small choices and carry on.
+- **An agreed plan runs without approvals.** Once the owner has agreed a plan and its decisions are `Accepted`, that is the go for the whole plan: build, test, open PRs, fix what blocks and log the rest (`docs/process/orchestration.md` §4), merge when CI is green, and start its next task. Record small choices and carry on.
   - A merge that would go live by itself goes into a project branch until the wrap-up.
   - Something missing (a key, access, a manual check) goes on the plan's **wrap-up list**. Use a stand-in and carry on with what isn't blocked.
   - Stop only for: a change to an accepted decision or the scope, a checkpoint the plan names, deleting real data, spending money, a security or privacy risk, a stop point in `docs/process/orchestration.md` §6, or when everything left is blocked.
-  - **Plan wrap-up, once, when it's built:** what was built and tested, choices made, keys and access needed, manual checks, release steps, and what can't be rolled back. Releases and deploys wait for the owner's yes there.
+  - **Plan wrap-up, once, when it's built:** what was built and tested, choices made, keys and access needed, manual checks, release steps, and what can't be rolled back. Then review the findings with the owner (`docs/process/grill.md`). Releases and deploys wait for the owner's yes there.
 - **Before starting another agent** (subagent, delegate, reviewer), read `docs/process/orchestration.md`. Doing the work yourself is the default. Every delegation names its model and effort, and a flagship model is only for high-risk work.
 - **Tests and docs ship in the same PR as behaviour.**
 - **Never** read, print, copy or commit secrets: tokens, passwords, keys, certificates, `.env` files. If you need one, ask the owner to put it where the consumer reads it, and record only *where* it lives.

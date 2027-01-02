@@ -29,6 +29,18 @@ Then write the rows in [../tracker.md](../tracker.md) in that order and put the 
 
 What's stored is the priority, needs, dates and order, never a rank. The next task is worked out from them each time, so the ranking doesn't go stale when something is finished or blocked. Something urgent can go ahead of a higher priority; the script then says that it jumped, and why.
 
+## Reviewing findings
+`docs/findings.md` holds the bugs, gaps and issues that agents noticed and didn't fix ([orchestration.md](orchestration.md) §4). Review them with the owner when a run reaches its milestone, or when its session ends (`/grill findings`). If the owner has no time, they stay in the file, and every pickup mentions them.
+
+1. **Prepare.** Merge duplicates, drop what has been fixed since, and group what belongs together: same area, same cause. A quick look to confirm a finding is fine; fixing isn't.
+2. **Show one table,** the most harmful first: the findings, who notices and when, the size of the fix, and what you'd do: **fix**, **add to** an open task, **accept** as a known limit, or **drop**.
+3. **Ask** about the ones where the owner's answer matters: what should happen instead, whether it's worth fixing, how soon. A few at a time, each with your recommendation. The clear ones get one yes together.
+4. **Record it.**
+   - **Fix:** one task for each group, not for each finding, so that one session can take it. A row in the tracker (type `fix`, an ID in its area, the agreed priority, at the bottom of it unless the owner says otherwise) and a note, `docs/tasks/<ID>.md`, with the evidence, what should happen and the **proof needed**.
+   - **Accept** or **drop:** the reason. A known limit that people will meet also goes in the docs.
+   - Move every reviewed finding to **Reviewed** with its outcome, so nobody reports it again.
+5. **Stop there.** The fixes get their own session: `pick up <ID>`. What that session notices outside its task is logged the same way.
+
 ## Changing it later
 The assistant suggests; **the owner decides**. Change an open task's priority, urgency, due date or place in the list only after a yes, then update **Ranking agreed**. A new task goes to the bottom of its priority until the owner says otherwise. Recording facts isn't re-ranking: a status, a branch, a need that turned up.
 

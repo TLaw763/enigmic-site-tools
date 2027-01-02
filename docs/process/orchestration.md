@@ -63,8 +63,9 @@ Outcome: <what is true when it's done>
 Acceptance criteria: <testable list>
 Read: <files and docs, no more>
 Constraints and decisions: <D-NNN, R-NNN, what not to touch>
+Out of scope: <what this doesn't do>. Report other bugs and gaps you notice; don't fix or investigate them
 Verification: <exact commands and checks>
-Report back: what changed, results quoted, what isn't verified, open questions. No transcript.
+Report back: what changed, results quoted, what isn't verified, open questions, what you noticed outside the scope. No transcript.
 ```
 
 Start the agent's name with the task and role (`APP-IMP-02 builder`, `APP-IMP-02 reviewer`), so the owner can find its usage later.
@@ -80,8 +81,24 @@ Save your own context:
 - **When you coordinate delegates, every code PR gets an independent reviewer**, including code you wrote yourself. So does any high-risk change (flagship row above), in every mode. Other work you do alone follows AGENTS.md §6.
 - Independent means the reviewer didn't write or design the change.
 - The reviewer checks the acceptance criteria, the diff, behaviour, regressions, security and data integrity, test coverage and the evidence. They may read more wherever correctness depends on it.
-- Findings come back as **one** list. Corrections go to the same builder, and the same reviewer checks them. Don't start new agents for small corrections.
+- Findings come back as **one** list, each marked **blocks** or **log** (below). Only what blocks goes back: to the same builder, and the same reviewer checks it. Don't start new agents for small corrections.
 - All required checks pass on the **final** commit. Any later change needs the affected checks and the acceptance again.
+
+### Found along the way: fix it or log it
+
+Agents notice bugs, gaps and issues in everything they read. Fixing them as they turn up is how a run loses its time. This applies to delegates, and to you when you build an agreed plan yourself.
+
+**It blocks, so fix it now,** only when one of these is true:
+- an acceptance criterion isn't met, or a required check fails because of this change;
+- this change itself loses data, opens a security or privacy hole, breaks something that worked, or gives wrong results in normal use;
+- the task can't be finished without it. Then make the smallest fix that unblocks it, and log the rest.
+
+**Everything else is logged, not fixed:** faults that were there before, gaps in other parts, a wrong result only in a rare case the criteria don't name, small polish, better ways to do it. When the PR goes back for something that blocks anyway, a small fault in the lines it changed can go along. A finding never adds an acceptance criterion.
+
+- **You write it down, in `docs/findings.md`.** Delegates only report. Write what they saw and where; don't investigate further, and don't start an agent for it. Say so if it isn't confirmed. Commit it to `main` as `docs:`, so it doesn't wait for a PR.
+- **Don't make tracker tasks of them yet.** The owner reviews them first.
+- **Can't wait:** live data being lost, or a security or privacy hole people are exposed to now. Tell the owner straight away. They decide whether it interrupts the work.
+- **The review** comes when the run reaches its milestone (the plan's wrap-up or the end of a phase), or when the session ends before that: `docs/process/grill.md`, "Reviewing findings". What the owner wants fixed becomes tasks, and a separate session fixes them.
 
 ## 5. Sessions
 
@@ -93,7 +110,7 @@ Save your own context:
 These also stop an agreed plan (AGENTS.md §5). Save finished work first (commit, push the branch, update the task's note), and start no new delegates.
 
 - A provider reaches its usage limit (*default*). Don't switch provider to get around it, and don't treat a reset as the go to resume paused work.
-- A second round of corrections is needed on the same PR (*default*).
+- Something still blocks after one round of corrections on the same PR (*default*). What doesn't block is logged and never needs a second round (§4).
 - The attempt after a fresh diagnosis failed too (§2).
 - High-risk work turns up that the plan didn't expect.
 - Medium effort isn't enough (*default*, §2).
@@ -107,7 +124,7 @@ These also stop an agreed plan (AGENTS.md §5). Save finished work first (commit
 - **Set:** YYYY-MM-DD, owner: "<their words>"
 - **Provider out of allowance:** move to the next available provider the owner already uses, same tier, and carry on.
 - **Effort above medium:** high effort, or the next tier up, is allowed for substantial planning and hard problems.
-- **Second round of corrections:** fix only unsafe or wrong results, log the rest and carry on.
+- **Second round of corrections:** fix only unsafe or wrong results, log the rest in `docs/findings.md` and carry on.
 - **Parallel delegates:** yes, for independent parts, when it clearly saves time.
 ```
 

@@ -37,7 +37,7 @@
 How to undo it if it's bad after merging (revert the PR? data migration?).
 
 ## Wrap-up list
-Filled in while building, reviewed once at the end: choices made, keys and access needed (and the stand-in used), manual checks, release steps, what can't be rolled back.
+Filled in while building, reviewed once at the end: choices made, keys and access needed (and the stand-in used), manual checks, release steps, what can't be rolled back. Bugs and gaps found on the way go in `docs/findings.md`, not here.
 
 ## Out of scope
 What this slice deliberately doesn't do.

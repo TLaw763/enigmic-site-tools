@@ -55,18 +55,33 @@ Model names as of 2027-01-01. The tiers are the rule; the names go out of date. 
 
 ## 3. Brief, then leave it alone
 
-A brief holds only what the agent needs:
+A brief holds only what the agent needs, written compactly:
 
 ```
-Task: <ID> <title> (builder | reviewer | specialist)
-Outcome: <what is true when it's done>
-Acceptance criteria: <testable list>
-Read: <files and docs, no more>
-Constraints and decisions: <D-NNN, R-NNN, what not to touch>
-Out of scope: <what this doesn't do>. Report other bugs and gaps you notice; don't fix or investigate them
-Verification: <exact commands and checks>
-Report back: what changed, results quoted, what isn't verified, open questions, what you noticed outside the scope. No transcript.
+<ID> <title> | builder / reviewer / specialist
+OUT: <what is true when it's done>
+AC: <testable list, one per line, every condition and number in full>
+READ: <files and docs, with sections or lines; no more>
+RULES: <D-NNN, R-NNN and what each means here; what not to touch>
+NOT: <out of scope>. Other bugs/gaps: report, don't fix or investigate
+VERIFY: <exact commands and checks>
+REPORT: compact, in the form below. No transcript
 ```
+
+The report comes back the same way:
+
+```
+DONE / BLOCKED / PARTLY <ID>
+CHG: <file: what changed>
+PASS / FAIL: <command: result, the key output quoted>
+UNVERIFIED: <what, why>
+Q: <open questions, and what you assumed>
+SEEN: <outside the scope: file:line, what; confirmed or not>
+```
+
+**Compact means fewer words, not a code.** Use fragments; drop filler, politeness and anything the files already say. Keep paths, IDs, commands, numbers, error text and words like "not", "only" and "unless" in full. No invented abbreviations or symbols: a brief that's misread costs a whole correction round, far more than the words saved. If a line could be read two ways, write the sentence.
+
+This is for briefs, reports and follow-ups between agents only. **Whatever a person reads stays in plain English:** results to the owner, task notes, plans, the tracker, findings, decisions, commits, PRs and docs. You turn an agent's report into that; don't paste it in.
 
 Start the agent's name with the task and role (`APP-IMP-02 builder`, `APP-IMP-02 reviewer`), so the owner can find its usage later.
 
@@ -75,6 +90,7 @@ Save your own context:
 - Don't poll, and don't repeat a summary when nothing changed.
 - Step in for a decision, an exception, a blocker or acceptance.
 - Load a long or historical document only when the task needs it.
+- Pick an agent type that starts small where the tool has one. For read-only searches in Claude Code that's `Explore`: it doesn't load the instruction files, so put any rule it needs in the brief.
 
 ## 4. Independent review
 
@@ -102,7 +118,8 @@ Agents notice bugs, gaps and issues in everything they read. Fixing them as they
 
 ## 5. Sessions
 
-- Start a fresh coordinator session for a new, independent piece of work, or when the context has grown out of proportion. Don't load old conversations: the repo files are the record.
+- Start a fresh coordinator session for a new, independent piece of work, or when the context has grown out of proportion. If your tool shows the size, past about 150k tokens a finished task is the moment to hand over; don't measure it yourself (§7). Don't load old conversations: the repo files are the record.
+- In Claude Code, `.claude/settings.json` makes long sessions summarise themselves earlier (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, in tokens; it acts about 30k below the number). An agreed plan can therefore run on in one session. Keep the task's note current, and read it again after a summary.
 - A change of session doesn't mean starting over. Hand over through the task's note: decisions, current state, what's left, blockers.
 
 ## 6. Stop and ask the owner

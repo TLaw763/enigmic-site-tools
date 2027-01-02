@@ -5,7 +5,7 @@
 cd "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/../..}" 2>/dev/null || exit 0
 
 echo "=== Session briefing ($(date '+%Y-%m-%d %H:%M %Z') on $(hostname 2>/dev/null || echo unknown-host)) ==="
-echo "Follow AGENTS.md section 2 (session protocol). This briefing is a head start, not a substitute."
+echo "Follow AGENTS.md section 2 (session protocol). This briefing is a head start, not a substitute. Mid-task (after a summary or a resume): read the task's note again, then carry on."
 echo
 
 if [ -f PROJECT_STATUS.md ]; then

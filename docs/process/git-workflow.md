@@ -38,7 +38,7 @@ APP-IMP-02, D-005
 
 1. `git push -u origin HEAD`
 2. Open the PR with the template: `gh pr create --base main --title "<summary>" --body-file <filled template>`. **Fill in every section.**
-3. Self-review: read the PR diff top to bottom as a reviewer would (Claude Code: `/code-review`). Fix what you find before asking the owner.
+3. Self-review: read the PR diff top to bottom as a reviewer would (Claude Code: `/code-review`). Fix what you find before asking the owner. In an agreed plan or a delegated run, fix what blocks and log the rest ([orchestration.md](orchestration.md) §4).
 4. Wait for CI. If it fails, fix it. Don't ask the owner to review a red PR.
 5. Tell the owner: PR number, 3-line summary, what's verified, and **exactly what they need to check** (link to the checklist in the PR).
 6. Set the tracker item to `review` or `owner-test`.

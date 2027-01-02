@@ -20,6 +20,12 @@ if [ -f scripts/next-task.sh ]; then
   echo
 fi
 
+found="$(awk '/^## /{p = /^## To review/} p && /^[|] *F-[0-9]/{n++} END{print n + 0}' docs/findings.md 2>/dev/null)"
+if [ "${found:-0}" -gt 0 ]; then
+  echo "--- Findings waiting for the owner's review: $found (docs/findings.md, /grill findings) ---"
+  echo
+fi
+
 if [ -f context/SESSION-HANDOFF.md ]; then
   echo "--- SESSION-HANDOFF.md: First thing next session ---"
   awk '/^## First thing next session/{p=1; next} /^## /{if(p) exit} p' context/SESSION-HANDOFF.md | head -n 40

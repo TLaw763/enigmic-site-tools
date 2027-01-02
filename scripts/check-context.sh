@@ -28,6 +28,7 @@ check_unique() {
 }
 check_unique docs/decision-register.md 'D-[0-9]+'
 check_unique docs/tracker.md '[A-Z][A-Z0-9]+-[A-Z]+-[0-9][0-9]+[a-z]?([.][0-9]+[a-z]?)?|T-[0-9]+'
+[ ! -f docs/findings.md ] || check_unique docs/findings.md 'F-[0-9]+'
 dups=$(grep -oE '^### R-[0-9]+' context/working-rules.md 2>/dev/null | sort | uniq -d)
 [ -n "$dups" ] && err "duplicate rule ids: $dups" || ok "R ids unique"
 

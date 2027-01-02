@@ -49,7 +49,7 @@ APP-IMP-02, D-005
 - **Anything else: only when the owner says "merge" for that specific PR.** "Looks good" isn't "merge"; if it's ambiguous, ask "merge #N?".
 - `gh pr merge N --squash --delete-branch -R owner/repo` (give the owner this exact line when CI is green; they may run it themselves), then `git switch main && git pull --ff-only`.
 - When the owner says a PR is merged, check `gh pr view N --json state` first. Pushing to a branch that was deleted on merge re-creates it.
-- Finish the task (AGENTS.md §2, "When a task is finished"): lasting facts to the register or gotchas, then `bash scripts/archive.sh <ID> "#N"` on an up-to-date `main`.
+- Finish the task ([sessions.md](sessions.md), "When a task is finished"): lasting facts to the register or gotchas, then `bash scripts/archive.sh <ID> "#N"` on an up-to-date `main`.
 - If `main` moved since the PR was opened: `git fetch && git rebase origin/main`, rebuild and retest, then `git push --force-with-lease` **on your own branch only**.
 - If merging deploys (a platform that deploys from `main`), merging *is* a production change: say so when asking.
 

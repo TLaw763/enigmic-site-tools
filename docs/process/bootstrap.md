@@ -42,7 +42,7 @@ Go through [starter-decisions.md](starter-decisions.md) one at a time in the for
 - Put the real build and test commands into `context/environment.md`, `testing-and-verification.md`, `.claude/settings.json` (allow list) and `.github/workflows/ci.yml`.
 
 ## Step 6: First handoff
-Run the end-of-session protocol (AGENTS.md §2): archive the bootstrap task (`bash scripts/archive.sh <ID> -`), rewrite the handoff as a short project summary, tracker, status, `bash scripts/check-context.sh`, commit, push. Tell the owner:
+Run the end-of-session steps ([sessions.md](sessions.md)): archive the bootstrap task (`bash scripts/archive.sh <ID> -`), rewrite the handoff as a short project summary, tracker, status, `bash scripts/check-context.sh`, commit, push. Tell the owner:
 
 > "Next time, open a session in this folder and say 'pick up where we left off'."
 

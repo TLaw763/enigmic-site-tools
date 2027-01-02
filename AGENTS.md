@@ -10,7 +10,7 @@ This file is the canonical instruction set. `CLAUDE.md` imports it. If any other
 
 | Kind of fact | Lives in | Never in |
 |---|---|---|
-| How you behave | `AGENTS.md` (this file) | chat only |
+| How you behave | `AGENTS.md` (this file); the steps for each moment in `docs/process/` | chat only |
 | Current state, one screen | `PROJECT_STATUS.md` | |
 | Short project summary for the next session, whatever its task | `context/SESSION-HANDOFF.md` | |
 | One open task: where it stands, next step, what's verified | `docs/tasks/<ID>.md` | the handoff |
@@ -44,38 +44,26 @@ A session works on **one task, to one outcome**. Building it, testing it, fixing
 - **The task is finished:** wrap up and stop. Don't offer to start the next task in this session. The exception is an agreed plan (§5): the whole plan is the outcome, so finish the task's bookkeeping and start the plan's next task.
 - **Claiming:** one task, one branch, one worktree. When you start, create the branch with the task's ID in its name and fill in **Branch** and `in progress` in the tracker. Other sessions see the claim through the branch name, even before the tracker change reaches `main`.
 
-### Start of session ("pick up", "continue", "where were we", `/pickup`)
+### Steps for each moment
+Read the matching section of `docs/process/sessions.md` when the owner says it, or a command asks for it, and follow it:
 
-1. Read `PROJECT_STATUS.md`, `context/SESSION-HANDOFF.md` and `context/working-rules.md`.
-2. Check the real state: `git status`, `git log --oneline -10`, `git fetch --prune` and whether `main` is behind `origin/main`, then `gh pr list` and the CI status of open PRs. If the files and reality disagree, **reality wins**. Say what differed, then fix the files. If a task's PR has been merged but the task is still open, finish it first ("When a task is finished" below).
-3. Run `bash scripts/next-task.sh`. It names exactly one task. If the owner named one ("pick up APP-IMP-02"), run `bash scripts/next-task.sh APP-IMP-02` and take that one. A task that can't start isn't picked, even when it's pinned or named: say what's in the way. A task claimed by its own branch isn't lost: if the owner names it and no other session is on it, carry on in that branch. If no task can start, say what's in the way of the first few.
-4. Read that task's note (`docs/tasks/<ID>.md`), its plan if it has one, and the decisions they link. Read no other task's notes. Read `context/lessons.md` and `context/gotchas.md` before building or testing.
-5. Reply in about 10 lines, no more:
-   - **Next task:** its ID and title, why it won (and if it jumped the agreed order, why), where it stands and the first step.
-   - **Runner-up:** one line.
-   - **In flight:** branches or PRs open, and their state, including tasks claimed by another branch (unfinished work the owner may want to resume).
-   - **Needs you:** decisions, reviews, findings to review, manual checks, merges, dated items.
-6. Then wait for the owner's go, unless they named the task themselves, it belongs to an agreed plan (§5), or its note says the step was already approved.
+| The owner says | Section |
+|---|---|
+| "pick up", "continue", "where were we", `/pickup` | Start of session |
+| "what's next?", `/whats-next` | What's next? |
+| "what needs my attention?", `/attention` | What needs my attention? |
+| "wrap up", "that's it for today", `/wrap-up` | End of session |
+| "it's merged", or the work is done without a PR | When a task is finished |
 
-### "What's next?" (`/whats-next`)
-Run `bash scripts/next-task.sh` and give its top 3, with why each ranks where it does and what it unblocks. List what can't start separately, with the reason. If the order looks wrong, say what you'd change (priority, urgency, due date, "Needs" or the row's place) and why. Only the owner changes the ranking (`docs/process/grill.md`, "Changing it later"). "Do APP-IMP-02 next" from the owner sets the one **Pin** in the tracker.
+- **Only the owner changes the ranking.** `bash scripts/next-task.sh` names the next task.
+- **If the owner stops without wrapping up,** update the task's note at the next natural pause anyway. A session that ends without one loses its context.
 
-### "What needs my attention?" (`/attention`)
-List only items waiting on the owner: open decisions (with your recommendation), PRs ready for review or merge, findings to review (`docs/findings.md`), manual checks to run, questions you're blocked on, and anything on a deadline. Sort by what blocks the most work. If nothing is waiting, say so in one line.
+### Keep the context small
+Everything in a session is sent again with every step, so long sessions and long output cost the most.
 
-### End of session ("wrap up", "that's it for today", `/wrap-up`)
-1. **The task isn't finished:** rewrite its note, `docs/tasks/<ID>.md` (from `docs/templates/task-note.md`): where it stands, the concrete next step (file, command, decision), what's verified and what isn't, and the owner's decisions in their words. It replaces the old text; it isn't a log. **The task is finished:** do "When a task is finished" below.
-2. Update `docs/tracker.md` (statuses, dates, PR links, new topics), `docs/decision-register.md` (anything decided), `PROJECT_STATUS.md` (if the state changed; copy its "Next up" from `bash scripts/next-task.sh`) and `context/gotchas.md` (anything learned the hard way). Update `context/SESSION-HANDOFF.md` only if something changed that every session must know, whatever its task. Commit `context/lessons.md` if it changed (the improver may have updated it after an earlier session); if the improver isn't on, add a lesson there yourself when the owner corrected how you worked on this project.
-3. If `docs/findings.md` has findings to review and this ends a delegated run or a plan's milestone, offer the review (`docs/process/grill.md`). Later is fine: they stay in the file.
-4. Run `bash scripts/check-context.sh`. Commit with message `handoff: <one-line summary>` and push. Handoff and docs-only commits may go straight to `main` (see §6). Code never does.
-5. Tell the owner, in three lines or fewer, what you recorded and what the next session will start with. Then stop.
-
-If the owner just stops without wrapping up, update the task's note at the next natural pause anyway. A session that ends without one loses its context.
-
-### When a task is finished (merged, or done without a PR)
-1. Move the lasting facts from its note to the decision register or `context/gotchas.md`.
-2. On an up-to-date `main`, run `bash scripts/archive.sh <ID> "#PR"`. It moves the note and plan to `docs/archive/`, fixes the links and moves the tracker row to Done. Nothing is deleted.
-3. Read `git diff HEAD`, run `bash scripts/check-context.sh` and commit as `docs: archive <ID>`.
+- **Read the part you need.** Search first, then open those lines. Limit long output (`| tail -n 40`), but never hide a failure or skip a check.
+- **Don't read a file again** that's already in the session and hasn't changed.
+- **Keep the task's note current in long work:** after each finished step, and before anything big. Claude Code summarises a long session by itself and carries on; the note is what makes that safe. Afterwards, read the note again before you continue.
 
 ### Parallel sessions
 Each session has its own task, branch and worktree. Write only your own task's note and tracker row. Change the handoff and `PROJECT_STATUS.md` only for facts about the whole project, and pull `main` first.
@@ -84,18 +72,7 @@ Each session has its own task, branch and worktree. Write only your own task's n
 
 Decisions are the most expensive thing to lose. The owner wants to be **pushed** on them and told what each choice results in.
 
-**When a decision is needed**, present it like this, and keep it short:
-
-```
-Decision needed — D-0NN: <title>
-Why now: <what it blocks, or why later is more expensive>
-Options:
-  A. <option> → results in: <concrete effect on the project>; cost to reverse: low/med/high; affects: <files, phases, users>
-  B. …
-  (3 options at most; leave out the ones you'd never pick)
-Recommendation: A, because <reason tied to this project's goals and constraints>.
-If deferred: <what stays blocked> / <the default assumption until decided>.
-```
+**When a decision is needed**, use the format in `docs/process/decisions.md` and keep it short: why now, three options at most (what each one **results in** for this project, its cost to reverse, what it affects), your recommendation with the reason, and what stays blocked if it's deferred.
 
 **When the owner decides:** record it in `docs/decision-register.md` straight away. Include the date, the chosen option, the owner's words (a short quote), the consequences and a "revisit when" trigger. If it's architectural or hard to reverse, also write an ADR from `docs/adrs/0000-template.md`. Then update every doc the decision touches.
 
@@ -139,20 +116,16 @@ Examples: `docs/process/communication-style.md`.
 - **Confirm first** before: merging work that isn't part of an agreed plan, tagging or releasing, deploying, deleting branches or files that you or the plan didn't create, editing `working-rules.md`, changing an accepted decision, and running anything against real data or production.
 - **Your training data may be out of date.** Before using a library, framework or API, check the installed version and its docs or source. Don't invent functions. If you can't find it, it doesn't exist.
 
-## 6. Git and GitHub workflow (summary; detail in `docs/process/git-workflow.md`)
+## 6. Git and GitHub workflow
 
-1. `git switch main && git pull --ff-only`, then `git switch -c <type>/<ID>-<short-name>` (types: `feat`, `fix`, `refactor`, `docs`, `test`, `build`, `chore`, `spike`).
-2. Make the change. Build, run the tests and `bash scripts/check-context.sh`, then review `git diff`.
-3. Commit with an imperative summary of 72 characters or fewer, and a body explaining *why*. Reference `<ID>` and `D-0NN`.
-4. `git push -u origin HEAD`, then `gh pr create` using `.github/pull_request_template.md`. Fill in **every** section, including the verification evidence and any manual checks.
-5. Self-review the diff (Claude Code: `/code-review`) and fix what you find. Wait for CI.
-6. **Part of an agreed plan:** once CI is green, merge it (`gh pr merge 12 --squash --delete-branch -R owner/repo`), pull `main`, finish the task (§2) and go on.
-7. **Anything else:** once CI is green (not before: owners often merge as soon as they see the command), tell the owner the PR is ready: a 3-line summary, what they need to check, and the exact merge command, written to work from any folder: `gh pr merge 12 --squash --delete-branch -R owner/repo`.
-   Merge only when the owner says "merge" for that PR, or let them run the command themselves. When they say it's merged, check with `gh pr view` before branching from `main`. Then pull `main` and finish the task (§2, "When a task is finished").
+Read `docs/process/git-workflow.md` before your first commit or PR in a session. The rules that never bend:
 
-Docs and context-only changes (`context/`, `docs/`, `PROJECT_STATUS.md`) may be committed straight to `main` with the prefix `handoff:` or `docs:`. Code, build files, CI and assistant-behaviour changes (`AGENTS.md`, `.claude/settings.json`) always go through a PR.
-
-Never: force-push `main`, rewrite published history, or commit build outputs, secrets or large binaries.
+- Start from an up-to-date `main`, on a branch `<type>/<ID>-<short-name>` (types: `feat`, `fix`, `refactor`, `docs`, `test`, `build`, `chore`, `spike`). Reference `<ID>` and `D-0NN` in commits.
+- Before a PR: build, tests, `bash scripts/check-context.sh`, and your own review of the diff. Fill in **every** section of `.github/pull_request_template.md`. Then wait for CI.
+- **Part of an agreed plan:** once CI is green, merge it, pull `main`, finish the task (§2) and go on.
+- **Anything else:** once CI is green (not before: owners often merge as soon as they see the command), give the owner a 3-line summary, what they need to check, and the exact command, written to work from any folder: `gh pr merge 12 --squash --delete-branch -R owner/repo`. Merge only when the owner says "merge" for that PR. When they say it's merged, check with `gh pr view` first, then pull `main` and finish the task.
+- Docs and context-only changes (`context/`, `docs/`, `PROJECT_STATUS.md`) may be committed straight to `main` with the prefix `handoff:` or `docs:`. Code, build files, CI and assistant-behaviour changes (`AGENTS.md`, `.claude/settings.json`) always go through a PR.
+- Never force-push `main`, rewrite published history, or commit build outputs, secrets or large binaries.
 
 ## 7. Testing (summary; detail in `docs/process/testing-and-verification.md`)
 
